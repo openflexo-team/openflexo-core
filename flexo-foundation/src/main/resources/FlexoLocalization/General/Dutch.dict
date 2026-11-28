@@ -100,7 +100,6 @@ could_not_open_project_located_at=Het project op deze locatie kon niet worden ge
 could_not_send_bug_report=Het foutrapport kon niet worden verzonden
 create=Richt op
 create_and_open_editor=Maken en editor openen
-create_basic_virtual_model=Eenvoudig VirtualModel maken
 create_behaviours=Gedragingen maken
 create_enum_value=Enumwaarde maken
 create_fml_controlled_diagram=Door FML aangestuurd diagram maken

@@ -50,6 +50,7 @@ import java.util.logging.Logger;
 import org.openflexo.connie.DataBinding;
 import org.openflexo.foundation.FlexoEditor;
 import org.openflexo.foundation.FlexoObject;
+import org.openflexo.foundation.OpenflexoRuntimeException;
 import org.openflexo.foundation.action.FlexoActionFactory;
 import org.openflexo.foundation.fml.FMLObject;
 import org.openflexo.foundation.fml.FlexoBehaviour;
@@ -57,6 +58,7 @@ import org.openflexo.foundation.fml.FlexoBehaviourArgument;
 import org.openflexo.foundation.fml.FlexoConcept;
 import org.openflexo.foundation.fml.FlexoConceptInstanceType;
 import org.openflexo.foundation.fml.VirtualModel;
+import org.openflexo.foundation.fml.action.template.VirtualModelTemplate;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.fml.rt.FMLRTVirtualModelInstance;
 import org.openflexo.foundation.task.Progress;
@@ -80,6 +82,9 @@ public abstract class AbstractCreateVirtualModel<A extends AbstractCreateVirtual
 
 	private final List<ModelSlotEntry> modelSlotEntries;
 
+	private List<VirtualModelTemplate<?>> availableTemplates;
+	private VirtualModelTemplate<?> template;
+
 	protected AbstractCreateVirtualModel(FlexoActionFactory<A, T1, T2> actionType, T1 focusedObject, Vector<T2> globalSelection,
 			FlexoEditor editor) {
 		super(actionType, focusedObject, globalSelection, editor);
@@ -101,6 +106,121 @@ public abstract class AbstractCreateVirtualModel<A extends AbstractCreateVirtual
 		modelSlotEntries.remove(modelSlotEntryToDelete);
 		modelSlotEntryToDelete.delete();
 		getPropertyChangeSupport().firePropertyChange("modelSlotEntries", modelSlotEntryToDelete, null);
+	}
+
+	/**
+	 * The {@link VirtualModelTemplate} that the activated technology adapters offer and that apply to this action, one instance per
+	 * template for this action
+	 */
+	public List<VirtualModelTemplate<?>> getAvailableTemplates() {
+		if (availableTemplates == null) {
+			availableTemplates = new ArrayList<>();
+			if (getServiceManager() != null && getServiceManager().getTechnologyAdapterService() != null) {
+				for (TechnologyAdapter<?> ta : getServiceManager().getTechnologyAdapterService().getTechnologyAdapters()) {
+					if (ta.isActivated()) {
+						for (Class<? extends VirtualModelTemplate<?>> templateClass : ta.getAvailableVirtualModelTemplates()) {
+							VirtualModelTemplate<?> t = VirtualModelTemplate.makeTemplate(templateClass, this, ta);
+							if (t != null && t.isApplicable()) {
+								availableTemplates.add(t);
+							}
+						}
+					}
+				}
+			}
+		}
+		return availableTemplates;
+	}
+
+	/**
+	 * The available template of a given class, null if there is none
+	 */
+	public <T extends VirtualModelTemplate<?>> T getAvailableTemplate(Class<T> templateClass) {
+		for (VirtualModelTemplate<?> t : getAvailableTemplates()) {
+			if (templateClass.isInstance(t)) {
+				return templateClass.cast(t);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The template used to create the VirtualModel, null for a plain VirtualModel
+	 */
+	public VirtualModelTemplate<?> getTemplate() {
+		return template;
+	}
+
+	/**
+	 * Set the template used to create the VirtualModel, null for a plain VirtualModel
+	 * 
+	 * @param template
+	 *            a template made for this action (one of {@link #getAvailableTemplates()})
+	 * @throws IllegalArgumentException
+	 *             when the template was made for another action
+	 */
+	public void setTemplate(VirtualModelTemplate<?> template) {
+		if (template != null && template.getAction() != this) {
+			throw new IllegalArgumentException("Template " + template + " was made for another action");
+		}
+		if (template != this.template) {
+			VirtualModelTemplate<?> oldValue = this.template;
+			this.template = template;
+			if (template != null) {
+				template.virtualModelNameChanged(getNewVirtualModelName());
+			}
+			getPropertyChangeSupport().firePropertyChange("template", oldValue, template);
+		}
+	}
+
+	public abstract String getNewVirtualModelName();
+
+	/**
+	 * Inform the template that the name of the new VirtualModel changed
+	 */
+	protected void notifyTemplateOfNewVirtualModelName() {
+		if (getTemplate() != null) {
+			getTemplate().virtualModelNameChanged(getNewVirtualModelName());
+		}
+	}
+
+	/**
+	 * The class of the VirtualModel to create, given by the template
+	 */
+	protected Class<? extends VirtualModel> getSpecializedVirtualModelClass() {
+		return getTemplate() != null ? getTemplate().getSpecializedVirtualModelClass() : null;
+	}
+
+	/**
+	 * Tell whether the template, if any, is properly configured
+	 */
+	protected boolean isTemplateValid() {
+		return getTemplate() == null || getTemplate().isValid();
+	}
+
+	/**
+	 * Let the template, if any, prepare the VirtualModel just created, before the generic steps
+	 */
+	protected void performInitializeTemplate() throws OpenflexoRuntimeException {
+		if (getTemplate() != null) {
+			getTemplate().initialize(getNewVirtualModel());
+		}
+	}
+
+	/**
+	 * Apply the template, if any, to the VirtualModel just created
+	 */
+	protected void performApplyTemplate() throws OpenflexoRuntimeException {
+		if (getTemplate() != null) {
+			Progress.progress(getLocales().localizedForKey("apply_template") + " " + getTemplate().getName());
+			getTemplate().apply(getNewVirtualModel());
+		}
+	}
+
+	/**
+	 * Progress steps added by the template, if any
+	 */
+	protected int getTemplateExpectedProgressSteps() {
+		return getTemplate() != null ? getTemplate().getExpectedProgressSteps() + 1 : 0;
 	}
 
 	public abstract VirtualModel getNewVirtualModel();

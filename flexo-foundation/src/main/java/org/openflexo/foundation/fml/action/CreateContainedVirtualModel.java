@@ -60,44 +60,45 @@ import org.openflexo.toolbox.StringUtils;
 
 /**
  * This action allows to create a {@link VirtualModel} in a container {@link VirtualModel}<br>
- * (this {@link VirtualModel} is declared as top-level)
+ * The focused object is either the {@link FMLCompilationUnit} of the container, or the container {@link VirtualModel} itself.
  * 
  * @author sylvain
  * 
  */
-public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<CreateContainedVirtualModel, FMLCompilationUnit, FMLObject>
+public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<CreateContainedVirtualModel, FMLObject, FMLObject>
 		implements TechnologySpecificFlexoAction<FMLTechnologyAdapter> {
 
 	@SuppressWarnings("unused")
 	private static final Logger logger = Logger.getLogger(CreateContainedVirtualModel.class.getPackage().getName());
 
-	public static FlexoActionFactory<CreateContainedVirtualModel, FMLCompilationUnit, FMLObject> actionType = new FlexoActionFactory<CreateContainedVirtualModel, FMLCompilationUnit, FMLObject>(
-			"create_basic_virtual_model", FlexoActionFactory.newVirtualModelMenu, FlexoActionFactory.defaultGroup,
+	public static FlexoActionFactory<CreateContainedVirtualModel, FMLObject, FMLObject> actionType = new FlexoActionFactory<CreateContainedVirtualModel, FMLObject, FMLObject>(
+			"virtual_model", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1,
 			FlexoActionFactory.ADD_ACTION_TYPE) {
 
 		/**
 		 * Factory method
 		 */
 		@Override
-		public CreateContainedVirtualModel makeNewAction(FMLCompilationUnit focusedObject, Vector<FMLObject> globalSelection,
+		public CreateContainedVirtualModel makeNewAction(FMLObject focusedObject, Vector<FMLObject> globalSelection,
 				FlexoEditor editor) {
 			return new CreateContainedVirtualModel(focusedObject, globalSelection, editor);
 		}
 
 		@Override
-		public boolean isVisibleForSelection(FMLCompilationUnit object, Vector<FMLObject> globalSelection) {
-			return true;
+		public boolean isVisibleForSelection(FMLObject object, Vector<FMLObject> globalSelection) {
+			return object instanceof FMLCompilationUnit || object instanceof VirtualModel;
 		}
 
 		@Override
-		public boolean isEnabledForSelection(FMLCompilationUnit object, Vector<FMLObject> globalSelection) {
-			return object != null;
+		public boolean isEnabledForSelection(FMLObject object, Vector<FMLObject> globalSelection) {
+			return getContainerCompilationUnit(object) != null;
 		}
 
 	};
 
 	static {
 		FlexoObjectImpl.addActionForClass(CreateContainedVirtualModel.actionType, FMLCompilationUnit.class);
+		FlexoObjectImpl.addActionForClass(CreateContainedVirtualModel.actionType, VirtualModel.class);
 	}
 
 	private String newVirtualModelName;
@@ -108,8 +109,36 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 
 	// private boolean createsOntology = false;
 
-	private CreateContainedVirtualModel(FMLCompilationUnit focusedObject, Vector<FMLObject> globalSelection, FlexoEditor editor) {
+	private CreateContainedVirtualModel(FMLObject focusedObject, Vector<FMLObject> globalSelection, FlexoEditor editor) {
 		super(actionType, focusedObject, globalSelection, editor);
+	}
+
+	/**
+	 * The compilation unit in which the VirtualModel is created: the focused one, or the one of the focused VirtualModel
+	 */
+	private static FMLCompilationUnit getContainerCompilationUnit(FMLObject focusedObject) {
+		if (focusedObject instanceof FMLCompilationUnit) {
+			return (FMLCompilationUnit) focusedObject;
+		}
+		if (focusedObject instanceof VirtualModel) {
+			return ((VirtualModel) focusedObject).getCompilationUnit();
+		}
+		return null;
+	}
+
+	/**
+	 * The compilation unit in which the VirtualModel is created
+	 */
+	public FMLCompilationUnit getContainerCompilationUnit() {
+		return getContainerCompilationUnit(getFocusedObject());
+	}
+
+	/**
+	 * The VirtualModel that will contain the new VirtualModel
+	 */
+	public VirtualModel getContainerVirtualModel() {
+		FMLCompilationUnit compilationUnit = getContainerCompilationUnit();
+		return compilationUnit != null ? compilationUnit.getVirtualModel() : null;
 	}
 
 	@Override
@@ -128,7 +157,7 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 
 		try {
 			CompilationUnitResource vmResource = factory.makeContainedCompilationUnitResource(getNewVirtualModelName(),
-					(CompilationUnitResource) getFocusedObject().getResource(), null, true);
+					(CompilationUnitResource) getContainerCompilationUnit().getResource(), getSpecializedVirtualModelClass(), true);
 			newVirtualModel = vmResource.getLoadedResourceData().getVirtualModel();
 			newVirtualModel.setDescription(newVirtualModelDescription);
 			newVirtualModel.setVisibility(getVisibility());
@@ -138,6 +167,8 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 		} catch (ModelDefinitionException e) {
 			throw new OpenflexoRuntimeException(e);
 		}
+
+		performInitializeTemplate();
 
 		Progress.progress(getLocales().localizedForKey("create_model_slots"));
 		performCreateModelSlots();
@@ -156,6 +187,8 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 		Progress.progress(getLocales().localizedForKey("perform_post_processings"));
 		performPostProcessings();
 
+		performApplyTemplate();
+
 		newVirtualModel.getPropertyChangeSupport().firePropertyChange("name", null, newVirtualModel.getName());
 		newVirtualModel.getResource().getPropertyChangeSupport().firePropertyChange("name", null, newVirtualModel.getName());
 	}
@@ -164,7 +197,7 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 		if (StringUtils.isEmpty(newVirtualModelName)) {
 			return false;
 		}
-		if (getFocusedObject().getVirtualModelNamed(newVirtualModelName) != null) {
+		if (getContainerVirtualModel().getVirtualModelNamed(newVirtualModelName) != null) {
 			return false;
 		}
 		return true;
@@ -175,7 +208,7 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 		if (!isNewVirtualModelNameValid()) {
 			return false;
 		}
-		return true;
+		return isTemplateValid();
 	}
 
 	@Override
@@ -183,6 +216,7 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 		return newVirtualModel;
 	}
 
+	@Override
 	public String getNewVirtualModelName() {
 		return newVirtualModelName;
 	}
@@ -190,11 +224,11 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 	public void setNewVirtualModelName(String newVirtualModelName) {
 		this.newVirtualModelName = newVirtualModelName;
 		getPropertyChangeSupport().firePropertyChange("newVirtualModelName", null, newVirtualModelName);
-
+		notifyTemplateOfNewVirtualModelName();
 	}
 
 	public String getNewVirtualModelURI() {
-		String baseURI = getFocusedObject().getVirtualModel().getURI();
+		String baseURI = getContainerVirtualModel().getURI();
 		if (!baseURI.endsWith("/")) {
 			baseURI = baseURI + "/";
 		}
@@ -212,7 +246,7 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 
 	@Override
 	public int getExpectedProgressSteps() {
-		return 15;
+		return 15 + getTemplateExpectedProgressSteps();
 	}
 
 }

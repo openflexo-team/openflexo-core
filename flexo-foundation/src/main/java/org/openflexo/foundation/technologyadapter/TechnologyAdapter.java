@@ -80,9 +80,11 @@ import org.openflexo.foundation.fml.FlexoConcept;
 import org.openflexo.foundation.fml.TechnologySpecificType;
 import org.openflexo.foundation.fml.VirtualModel;
 import org.openflexo.foundation.fml.VirtualModelInstanceType;
+import org.openflexo.foundation.fml.action.template.VirtualModelTemplate;
 import org.openflexo.foundation.fml.annotations.DeclareModelSlots;
 import org.openflexo.foundation.fml.annotations.DeclareResourceFactories;
 import org.openflexo.foundation.fml.annotations.DeclareVirtualModelInstanceNatures;
+import org.openflexo.foundation.fml.annotations.DeclareVirtualModelTemplates;
 import org.openflexo.foundation.fml.rt.VirtualModelInstance;
 import org.openflexo.foundation.fml.rt.VirtualModelInstanceNature;
 import org.openflexo.foundation.fml.rt.action.AbstractCreationSchemeAction;
@@ -131,6 +133,7 @@ public abstract class TechnologyAdapter<TA extends TechnologyAdapter<TA>> extend
 
 	private List<Class<? extends ModelSlot<?, ?>>> availableModelSlotTypes;
 	private List<Class<? extends VirtualModelInstanceNature>> availableVirtualModelInstanceNatures;
+	private List<Class<? extends VirtualModelTemplate<?>>> availableVirtualModelTemplates;
 	private final List<Class<? extends TechnologyAdapterResource<?, ?>>> availableResourceTypes;
 
 	public TechnologyAdapter() {
@@ -574,6 +577,23 @@ public abstract class TechnologyAdapter<TA extends TechnologyAdapter<TA>> extend
 			}
 		}
 		return availableVirtualModelInstanceNatures;
+	}
+
+	/**
+	 * The {@link VirtualModelTemplate} this technology adapter offers to the creation of a VirtualModel (declared with
+	 * {@link DeclareVirtualModelTemplates})
+	 */
+	public List<Class<? extends VirtualModelTemplate<?>>> getAvailableVirtualModelTemplates() {
+		if (availableVirtualModelTemplates == null) {
+			availableVirtualModelTemplates = new ArrayList<>();
+			if (getClass().isAnnotationPresent(DeclareVirtualModelTemplates.class)) {
+				for (Class<? extends VirtualModelTemplate> templateClass : getClass().getAnnotation(DeclareVirtualModelTemplates.class)
+						.value()) {
+					availableVirtualModelTemplates.add((Class<? extends VirtualModelTemplate<?>>) templateClass);
+				}
+			}
+		}
+		return availableVirtualModelTemplates;
 	}
 
 	protected void initResourceFactories() {

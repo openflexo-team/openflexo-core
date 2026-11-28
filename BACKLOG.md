@@ -717,6 +717,37 @@ own; the `index` of the widgets orders them, and the tabs of the same `name` are
 
 **Verified** in the running application (formod, SysML/KAOS methodology, a FunctionalGoal selected), 2026-10-08.
 
+### CORE-F-30 — One action creates a VirtualModel; technology adapters contribute templates  ·  `IN PROGRESS`
+
+**Problem.** `New > Virtual model` was a sub-menu holding one action per kind of VirtualModel: plain top-level and
+contained (`CreateTopLevelVirtualModel`, `CreateContainedVirtualModel`), FML-controlled diagram
+(`CreateFMLControlledDiagramVirtualModel`, diagram-ta), Hibernate mapping and JDBC federation (`CreateJDBCVirtualModel`,
+`CreateJDBCMappingVirtualModel`, jdbc-ta). Each template re-implemented naming, URI, resource creation and validation
+(`AbstractCreateNatureSpecificVirtualModel` duplicated the top-level action), and had its own wizard.
+
+**Decision (2026-11-28).** The sub-menu goes: `New > Virtual model` is the top-level action on a folder and the contained
+action on a compilation unit or on a VirtualModel (as the former template actions were). Both accept a *template* (`AbstractCreateVirtualModel.setTemplate`); the first step of their
+wizard offers "Plain VirtualModel" or the applicable templates (the choice is only shown when there is one), and a chosen
+template inserts its own steps before the generic properties / behaviours steps. The former template actions are deleted.
+
+**Done.**
+- Core: `VirtualModelTemplate<TA>` (`fml.action.template`), one instance per action holding the template's parameters:
+  `isApplicable()`, `getSpecializedVirtualModelClass()`, `virtualModelNameChanged`, `isValid()` /
+  `getConfigurationErrorMessage()`, `initialize(vm)` (before the generic steps) and `apply(vm)` (after them). A TA declares
+  its templates with `@DeclareVirtualModelTemplates`; `AbstractCreateVirtualModel.getAvailableTemplates()` instantiates
+  those of the activated TAs.
+- UI: `TechnologyAdapterController.makeVirtualModelTemplateSteps(template, wizard)` (default: none),
+  `VirtualModelTemplateStep` base of such steps, `Wizard.addStep(index, step)`;
+  `AbstractCreateVirtualModelWizard.AbstractDescribeVirtualModel` holds the choice and inserts / removes the steps.
+- diagram-ta: `FMLControlledDiagramVirtualModelTemplate` (new or existing diagram specification). jdbc-ta:
+  `JDBCVirtualModelTemplate` (Hibernate mapping of the chosen tables) and `JDBCMappingVirtualModelTemplate` (contained only).
+- Tests: `TestFMLControlledDiagramVirtualModelTemplate` (diagram-ta), `TestJDBCVirtualModelTemplate` and the migrated
+  `TestCreateJDBCMappingVirtualModel` (jdbc-ta-test), FIB validation of the changed wizard steps.
+
+**Remaining.**
+- Check the wizards in the running application (template choice, steps inserted then removed by Previous).
+- `TestJDBCVirtualModel{OneToMany,ManyToOne,ManyToMany}` were migrated but stay `@Ignore`d (legacy Hbn resource flow).
+
 ## Technical debt
 
 ### CORE-F-8 — Remove the XML serialization of VirtualModels and the deprecated FML API  ·  `DONE`

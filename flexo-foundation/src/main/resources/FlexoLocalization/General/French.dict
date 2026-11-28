@@ -100,7 +100,6 @@ could_not_open_project_located_at=Impossible d'ouvrir le projet situ\u00E9 dans
 could_not_send_bug_report=Impossible d'envoyer le rapport d'anomalie
 create=Cr\u00E9er
 create_and_open_editor=Cr\u00E9er et ouvrir un \u00E9diteur
-create_basic_virtual_model=Cr\u00E9er un VirtualModel simple
 create_behaviours=Cr\u00E9er des comportements
 create_enum_value=Cr\u00E9er une valeur d'\u00E9num\u00E9ration
 create_fml_controlled_diagram=Cr\u00E9er un diagramme contr\u00F4l\u00E9 par FML

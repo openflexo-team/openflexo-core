@@ -75,7 +75,7 @@ public class CreateTopLevelVirtualModel
 	private static final Logger logger = Logger.getLogger(CreateTopLevelVirtualModel.class.getPackage().getName());
 
 	public static FlexoActionFactory<CreateTopLevelVirtualModel, RepositoryFolder<CompilationUnitResource, ?>, FMLObject> actionType = new FlexoActionFactory<CreateTopLevelVirtualModel, RepositoryFolder<CompilationUnitResource, ?>, FMLObject>(
-			"create_virtual_model", FlexoActionFactory.newVirtualModelMenu, FlexoActionFactory.defaultGroup,
+			"virtual_model", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1,
 			FlexoActionFactory.ADD_ACTION_TYPE) {
 
 		/**
@@ -137,7 +137,7 @@ public class CreateTopLevelVirtualModel
 
 		try {
 			CompilationUnitResource newVirtualModelResource = factory.makeTopLevelCompilationUnitResource(getBaseName(),
-					getNewVirtualModelURI(), getVirtualModelFolder(), null, true);
+					getNewVirtualModelURI(), getVirtualModelFolder(), getSpecializedVirtualModelClass(), true);
 			newVirtualModel = newVirtualModelResource.getLoadedResourceData().getVirtualModel();
 			newVirtualModel.setDescription(getNewVirtualModelDescription());
 			newVirtualModel.setVisibility(getVisibility());
@@ -147,6 +147,8 @@ public class CreateTopLevelVirtualModel
 		} catch (ModelDefinitionException e) {
 			throw new OpenflexoRuntimeException(e);
 		}
+
+		performInitializeTemplate();
 
 		Progress.progress(getLocales().localizedForKey("create_model_slots"));
 		performCreateModelSlots();
@@ -165,8 +167,13 @@ public class CreateTopLevelVirtualModel
 		Progress.progress(getLocales().localizedForKey("perform_post_processings"));
 		performPostProcessings();
 
+		performApplyTemplate();
+
+		newVirtualModel.getPropertyChangeSupport().firePropertyChange("name", null, newVirtualModel.getName());
+		newVirtualModel.getResource().getPropertyChangeSupport().firePropertyChange("name", null, newVirtualModel.getName());
 	}
 
+	@Override
 	public String getNewVirtualModelName() {
 		return newVirtualModelName;
 	}
@@ -175,6 +182,7 @@ public class CreateTopLevelVirtualModel
 		this.newVirtualModelName = newViewPointName;
 		getPropertyChangeSupport().firePropertyChange("newVirtualModelName", null, newViewPointName);
 		getPropertyChangeSupport().firePropertyChange("newVirtualModelURI", null, getNewVirtualModelURI());
+		notifyTemplateOfNewVirtualModelName();
 	}
 
 	public String getNewVirtualModelURI() {
@@ -242,7 +250,7 @@ public class CreateTopLevelVirtualModel
 		if (!isNewVirtualModelURIValid()) {
 			return false;
 		}
-		return true;
+		return isTemplateValid();
 	}
 
 	@Override
@@ -256,7 +264,7 @@ public class CreateTopLevelVirtualModel
 
 	@Override
 	public int getExpectedProgressSteps() {
-		return 10;
+		return 10 + getTemplateExpectedProgressSteps();
 	}
 
 }
