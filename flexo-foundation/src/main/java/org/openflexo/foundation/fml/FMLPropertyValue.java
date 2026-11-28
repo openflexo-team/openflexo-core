@@ -168,7 +168,7 @@ public interface FMLPropertyValue<M extends FMLObject, T> extends FMLPrettyPrint
 		 * property of the object marks it when it really changes (CORE-D-45)
 		 */
 		@Override
-		public synchronized void setIsModified() {
+		public void setIsModified() {
 			// Not propagated
 		}
 

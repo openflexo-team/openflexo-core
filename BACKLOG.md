@@ -717,7 +717,9 @@ own; the `index` of the widgets orders them, and the tabs of the same `name` are
 
 **Verified** in the running application (formod, SysML/KAOS methodology, a FunctionalGoal selected), 2026-10-08.
 
-### CORE-F-30 — One action creates a VirtualModel; technology adapters contribute templates  ·  `IN PROGRESS`
+### CORE-F-30 — One action creates a VirtualModel; technology adapters contribute templates  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#153](https://github.com/openflexo-team/openflexo-core/issues/153)
 
 **Problem.** `New > Virtual model` was a sub-menu holding one action per kind of VirtualModel: plain top-level and
 contained (`CreateTopLevelVirtualModel`, `CreateContainedVirtualModel`), FML-controlled diagram
@@ -744,9 +746,11 @@ template inserts its own steps before the generic properties / behaviours steps.
 - Tests: `TestFMLControlledDiagramVirtualModelTemplate` (diagram-ta), `TestJDBCVirtualModelTemplate` and the migrated
   `TestCreateJDBCMappingVirtualModel` (jdbc-ta-test), FIB validation of the changed wizard steps.
 
-**Remaining.**
-- Check the wizards in the running application (template choice, steps inserted then removed by Previous).
+**Resolution (2026-11-28).** Done in openflexo-core 75ecb9be4, openflexo-ui 1d39108, openflexo-diagram 48673d9,
+openflexo-jdbc 93feb42; the contained creation is also offered on a VirtualModel node. Checked in the running application.
+Left:
 - `TestJDBCVirtualModel{OneToMany,ManyToOne,ManyToMany}` were migrated but stay `@Ignore`d (legacy Hbn resource flow).
+- No test saves and reloads a VirtualModel created from a template.
 
 ## Technical debt
 

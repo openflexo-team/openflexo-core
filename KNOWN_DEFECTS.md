@@ -754,6 +754,10 @@ is not known (the editor created during loading goes through `FlexoConceptInstan
 **To decide.** Do not create an editor (nor mark the project modified) while a resource of the project is being loaded, or take the two
 locks in one order; adding an editor to a project probably should not mark it modified at all.
 
+**Since CORE-D-102 (2026-11-28, by reading).** `FlexoObject.setIsModified` no longer holds the lock of the object while it notifies the
+resource, so the pool thread of the dump would no longer hold the `FlexoProject` when it reaches `notifyResourceModified`. Not confirmed:
+run the UI tests of formod-module several times before closing.
+
 ## Noise and fidelity found by mapping the warnings of loading a Formose project (2026-10-09)
 
 Mapped on `formod-app` (583 warnings at the start of the application, 4 of them from opening a project) and on the headless tests (the same families, hundreds of times). Fixed since: CORE-D-31 (technologies forgotten at load), CORE-D-32 (stale "not implemented yet"), and the OWL adapter ones (`openflexo-owl/KNOWN_DEFECTS.md`). What is left is below, with what was measured and what was not.
@@ -923,3 +927,45 @@ one. The separator after the last concept is attached to that concept's fragment
 its fragment as parsed (`keepingParsedTextWhileUnchanged`), with the indentation of its former place.
 
 **Workaround.** Reformat the unit (normalized print), or fix the text by hand in the FML editor before saving.
+
+## Threading
+
+### CORE-D-102 — Adding a FlexoConcept while the FML editor is open can deadlock the application  ·  `IN PROGRESS`
+
+**GitHub:** [openflexo-team/openflexo-core#154](https://github.com/openflexo-team/openflexo-core/issues/154)
+
+**Symptom.** Creating a FlexoConcept (with a creation scheme) in a VirtualModel shown in the FML editor froze the application for
+good (2026-11-28, Maintainer under Eclipse).
+
+**Verified (thread dump, 2026-11-28).** The JVM reports a Java-level deadlock between two threads:
+- `pool-1-thread-5`, the creation run as a `FlexoTask`: `CreateFlexoConcept.doAction` → `AbstractCreateFlexoConcept.performCreateBehaviours`
+  → `CreateFlexoBehaviour.doAction` → `FlexoBehaviourImpl.setControlGraph` → PAMELA `invokeSetModified` → `FMLObject.setIsModified`
+  then `FlexoObject.setIsModified` (both `synchronized`, hold the lock of the new `CreationScheme`) → `getResourceData().setIsModified()`,
+  waiting for the lock of the `FMLCompilationUnit`;
+- `AWT-EventQueue-0`, the FML editor reacting to the change: `FMLEditor.doUpdateFMLAsText` → `FMLCompilationUnit.getFMLPrettyPrint`
+  (`synchronized`, holds the lock of the `FMLCompilationUnit`) → p2pp builds the node of the new creation scheme → `FMLObjectNode.linkToModelObject`
+  → `FlexoObject.runWithoutMarkingModified` → `setIgnoreNotifications` (`synchronized`), waiting for the lock of the `CreationScheme`.
+
+The two locks are taken in opposite orders: an object's `synchronized` method calls the `synchronized` method of the resource data it
+belongs to (child, then parent), while the pretty-print of the resource data holds it and reaches the child. Same family as CORE-D-82.
+
+On the same path, `runWithoutMarkingModified` sets the `ignoreNotifications` field of the object, which every thread sees: while the
+event dispatch thread links a pretty-print node, a modification made by another thread on that object is not marked.
+
+**How to reproduce.** Not reproduced on demand (a race): open a VirtualModel in the FML editor, create a FlexoConcept with a creation
+scheme, repeat until it hangs, then `jstack -l <pid>`.
+
+**Fix (2026-11-28, not yet checked in the running application).**
+- `FlexoObject.setIsModified` / `clearIsModified` are no longer `synchronized`: the resource data and the resource are notified outside the
+  lock of the object; only the test-and-set of the modified state stays in `synchronized (this)`. The overrides on the path
+  (`FMLObject.setIsModified` / `setChanged`, `FMLControlGraph.setIsModified`, `FMLPropertyValue.setIsModified`) are no longer `synchronized`.
+- `setIgnoreNotifications` / `resetIgnoreNotifications` are no longer `synchronized` (the field is `volatile`).
+- `runWithoutMarkingModified` ignores the modifications of the calling thread only (a thread-local identity set), no longer the shared field.
+- `FMLObject.getFMLPrettyPrint` locks the declaring compilation unit, as the print of the unit does, instead of the object (it reached
+  the unit from the object's lock when the delegate was not built yet).
+- Test: `TestModificationLockOrder` (flexo-foundation-test) replays the interleaving of the dump; with the former code it deadlocks with
+  the same frames and fails on a timeout, and the lock-order check fails.
+
+**Left.** The same child-then-container pattern stays in technology adapters: `DiagramPaletteElement.setChanged` → `DiagramPalette.setIsModified`
+(both `synchronized`), and the `synchronized` overrides of `DiagramImpl`, `DiagramElementImpl`, `OWLConcept`, `FlexoProjectImpl`. The FML
+editor still reads the model on the event dispatch thread while a `FlexoTask` modifies it in another thread.

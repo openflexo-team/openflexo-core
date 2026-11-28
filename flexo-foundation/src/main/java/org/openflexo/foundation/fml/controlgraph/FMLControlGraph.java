@@ -407,8 +407,11 @@ public abstract interface FMLControlGraph extends FlexoConceptObject, FMLPrettyP
 			return returned;
 		}
 
+		/**
+		 * Not synchronized: the lock of this control graph must not be held while its owner is marked (CORE-D-102)
+		 */
 		@Override
-		public synchronized void setIsModified() {
+		public void setIsModified() {
 			if (ignoreNotifications()) {
 				// runWithoutMarkingModified(): the owner is not modified either
 				return;

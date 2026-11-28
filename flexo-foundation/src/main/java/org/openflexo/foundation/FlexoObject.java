@@ -41,11 +41,14 @@ package org.openflexo.foundation;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.Hashtable;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -200,7 +203,8 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 
 	/**
 	 * Run the supplied action without this object marking itself, nor its resource data, as modified. For what is derived from the state
-	 * and is not an edition: a cache or a link built on demand, which a persistent property holds (CORE-D-45).
+	 * and is not an edition: a cache or a link built on demand, which a persistent property holds (CORE-D-45).<br>
+	 * Only the calling thread ignores the modifications: another thread modifying this object meanwhile still marks it (CORE-D-102).
 	 */
 	public void runWithoutMarkingModified(Runnable action);
 
@@ -223,8 +227,15 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 
 		private static final Logger logger = Logger.getLogger(FlexoObject.class.getPackage().getName());
 
-		private boolean ignoreNotifications = false;
-		private Date lastMemoryUpdate = null;
+		/**
+		 * Objects whose modifications the current thread ignores, while it runs {@link #runWithoutMarkingModified(Runnable)} on them
+		 * (CORE-D-102). Compared by identity.
+		 */
+		private static final ThreadLocal<Set<FlexoObject>> IGNORED_IN_THIS_THREAD = ThreadLocal
+				.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
+
+		private volatile boolean ignoreNotifications = false;
+		private volatile Date lastMemoryUpdate = null;
 
 		private Object context;
 
@@ -414,33 +425,43 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 
 		@Override
 		public void runWithoutMarkingModified(Runnable action) {
-			boolean wasIgnoringNotifications = ignoreNotifications();
-			setIgnoreNotifications();
+			Set<FlexoObject> ignored = IGNORED_IN_THIS_THREAD.get();
+			boolean added = ignored.add(this);
 			try {
 				action.run();
 			}
 			finally {
-				if (!wasIgnoringNotifications) {
-					resetIgnoreNotifications();
+				if (added) {
+					ignored.remove(this);
 				}
 			}
 		}
 
+		/**
+		 * Tell whether modifications of this object are ignored: for every thread (see {@link #setIgnoreNotifications()}), or for the
+		 * current one (see {@link #runWithoutMarkingModified(Runnable)})
+		 */
 		public boolean ignoreNotifications() {
-			return ignoreNotifications;
+			if (ignoreNotifications) {
+				return true;
+			}
+			Set<FlexoObject> ignored = IGNORED_IN_THIS_THREAD.get();
+			return !ignored.isEmpty() && ignored.contains(this);
 		}
 
 		/**
-		 * Temporary method to prevent notifications. This should never be used by anyone except the screenshot generator
+		 * Temporary method to prevent notifications, for every thread. This should never be used by anyone except the screenshot
+		 * generator.<br>
+		 * Not synchronized: it is called while the lock of a container may be held (CORE-D-102)
 		 */
-		public synchronized void setIgnoreNotifications() {
+		public void setIgnoreNotifications() {
 			ignoreNotifications = true;
 		}
 
 		/**
 		 * Temporary method to reactivate notifications. This should never be used by anyone except the screenshot generator
 		 */
-		public synchronized void resetIgnoreNotifications() {
+		public void resetIgnoreNotifications() {
 			ignoreNotifications = false;
 		}
 
@@ -461,13 +482,15 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 		/**
 		 * Mark the current object to be in 'modified' status<br>
 		 * If object is part of a {@link ResourceData}, mark the {@link ResourceData} to be modified, and thus, related resource to be
-		 * modified. Also notify the {@link FlexoEditingContext}
+		 * modified. Also notify the {@link FlexoEditingContext}<br>
+		 * The resource data and the resource are notified outside the lock of this object: holding it while taking theirs is the reverse of
+		 * the order of a pretty-print or a loading, which hold the resource data, then reach its objects (CORE-D-102, CORE-D-82)
 		 */
 		@Override
-		public synchronized void setIsModified() {
+		public void setIsModified() {
 
 			// If ignore notification flag set to true, just return
-			if (ignoreNotifications) {
+			if (ignoreNotifications()) {
 				return;
 			}
 
@@ -476,18 +499,22 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 
 			// If this object is part of a ResourceData, then call
 			// setIsModified() on ResourceData
-			if (this instanceof InnerResourceData && ((InnerResourceData<?>) this).getResourceData() != null
-					&& ((InnerResourceData<?>) this).getResourceData() != this) {
-				((InnerResourceData<?>) this).getResourceData().setIsModified();
+			if (this instanceof InnerResourceData) {
+				ResourceData<?> resourceData = ((InnerResourceData<?>) this).getResourceData();
+				if (resourceData != null && resourceData != this) {
+					resourceData.setIsModified();
+				}
 			}
 
-			// If object is already in 'modified' status, abort
-			if (isModified()) {
-				return;
-			}
+			synchronized (this) {
+				// If object is already in 'modified' status, abort
+				if (isModified()) {
+					return;
+				}
 
-			// Call the super implementation (PAMELA framework)
-			performSuperSetModified(true);
+				// Call the super implementation (PAMELA framework)
+				performSuperSetModified(true);
+			}
 
 			// If this object is a ResourceData, notify FlexoEditingContext of
 			// related resource changing 'modified' status
@@ -502,7 +529,7 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 		/**
 		 * Mark the current object not to be anymore in 'modified' status<br>
 		 */
-		public synchronized void clearIsModified() {
+		public void clearIsModified() {
 			clearIsModified(false);
 		}
 
@@ -510,15 +537,18 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 		 * Mark the current object not to be anymore in 'modified' status<br>
 		 * Passed flag indicates if last memory update should be reset
 		 */
-		public synchronized void clearIsModified(boolean clearLastMemoryUpdate) {
-			performSuperSetModified(false);
-			// isModified = false;
-			// GPO: I commented the line hereunder because I don't think that we
-			// need to reset this date
-			if (clearLastMemoryUpdate) {
-				lastMemoryUpdate = null;
+		public void clearIsModified(boolean clearLastMemoryUpdate) {
+			synchronized (this) {
+				performSuperSetModified(false);
+				// isModified = false;
+				// GPO: I commented the line hereunder because I don't think that we
+				// need to reset this date
+				if (clearLastMemoryUpdate) {
+					lastMemoryUpdate = null;
+				}
 			}
 
+			// The resource is notified outside the lock of this object (CORE-D-102, CORE-D-82)
 			if (this instanceof ResourceData) {
 				FlexoResource<?> resource = ((ResourceData<?>) this).getResource();
 				if (resource != null) {

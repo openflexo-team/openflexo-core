@@ -487,8 +487,11 @@ public interface FMLObject extends FlexoObject, Bindable, InnerResourceData<FMLC
 			return null;
 		}
 
+		/**
+		 * Not synchronized: the lock of this object must not be held while the compilation unit is marked (CORE-D-102)
+		 */
 		@Override
-		public synchronized void setIsModified() {
+		public void setIsModified() {
 			if (ignoreNotifications()) {
 				// runWithoutMarkingModified(): linking a pretty-print node is not an edition, notify nobody (it looped with the FML
 				// editor, which prints again on "FMLPrettyPrint")
@@ -500,7 +503,7 @@ public interface FMLObject extends FlexoObject, Bindable, InnerResourceData<FMLC
 		}
 
 		@Override
-		public final synchronized void setChanged() {
+		public final void setChanged() {
 			super.setChanged();
 			if (!ignoreNotifications() && getResourceData() != null) {
 				getResourceData().setIsModified();
@@ -592,7 +595,19 @@ public interface FMLObject extends FlexoObject, Bindable, InnerResourceData<FMLC
 			return deserializationFactory;
 		}
 
-		public synchronized String getFMLPrettyPrint() {
+		/**
+		 * Synchronized on the declaring compilation unit, as the print of the unit itself: locking this object, then the unit (to set the
+		 * delegates), would be the reverse of the order of a thread printing the unit (CORE-D-102)
+		 */
+		public String getFMLPrettyPrint() {
+			FMLCompilationUnit compilationUnit = getDeclaringCompilationUnit();
+			Object lock = compilationUnit != null ? compilationUnit : this;
+			synchronized (lock) {
+				return computeFMLPrettyPrint();
+			}
+		}
+
+		private String computeFMLPrettyPrint() {
 			if (this instanceof FMLPrettyPrintable) {
 				FMLPrettyPrintDelegate<?> ppDelegate = ((FMLPrettyPrintable) this).getPrettyPrintDelegate();
 				if (ppDelegate == null) {
