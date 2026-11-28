@@ -115,7 +115,13 @@ public class GenerateCreationScheme extends FlexoAction<GenerateCreationScheme, 
 		// System.out.println("selected: " + getSelectedProperties());
 
 		CreateFlexoBehaviour createCreationScheme = CreateFlexoBehaviour.actionType.makeNewEmbeddedAction(getFocusedObject(), null, this);
-		createCreationScheme.setFlexoBehaviourName(getNewCreationSchemeName());
+		if ("create".equals(getNewCreationSchemeName())) {
+			// "create" is a keyword: the default scheme is the anonymous one, declared as create() { ... }
+			createCreationScheme.setAnonymous(true);
+		}
+		else {
+			createCreationScheme.setFlexoBehaviourName(getNewCreationSchemeName());
+		}
 		createCreationScheme.setFlexoBehaviourClass(CreationScheme.class);
 		for (FlexoProperty<?> property : getSelectedProperties()) {
 			BehaviourParameterEntry newEntry = createCreationScheme.newParameterEntry();

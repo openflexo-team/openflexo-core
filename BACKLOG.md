@@ -147,7 +147,7 @@ looking up the receiver of every call on a dotted name as a type.
 - The `.fml`/`.fmlscript` corpus and the fml-parser / foundation / modelers tests pass as before the change.
 - Static calls, casts, and type-valued FML parameters are resolved by the semantic layer.
 
-**Material.** Analysis, prototype grammar and experiment harness: [`fml-parser/doc/single-identifier/`](./fml-parser/doc/single-identifier/README.md).
+**Material.** Analysis, prototype grammar and experiment harness: [`fml-parser/doc/single-identifier/`](https://github.com/openflexo-team/openflexo-core/blob/3.0/fml-parser/doc/single-identifier/README.md).
 
 ### CORE-F-7 — Clabjects: a multi-level extension of FML  ·  `DEFERRED`
 
@@ -220,7 +220,7 @@ match Holder in ms from this where (w = wr) unmatched: new Holder(wr)
 
 - `select … where (…)` takes boolean expressions evaluated on `selected` (`where_clause`, an `argument_list`); `match … where (…)` takes
   `property = value` pairs (`qualified_where_clause`, a `qualified_argument_list`), where the name on the left is a property of the matched
-  concept, not an expression. `selected.w = wr` is a syntax error in a `match` ([`CORE-D-88`](./FIXED_DEFECTS.md), only the messages fixed).
+  concept, not an expression. `selected.w = wr` is a syntax error in a `match` ([`CORE-D-88`](https://github.com/openflexo-team/openflexo-core/blob/3.0/FIXED_DEFECTS.md), only the messages fixed).
 - `in` and `from` do not follow the same shape (`select X from (e)` / `match X in ms from e`).
 - The keywords differ in style: `begin match … ; match … unmatched: … ; end match …` against `select [unique] … from … where …`.
 

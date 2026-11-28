@@ -225,7 +225,8 @@ public abstract class AbstractCreateFlexoConcept<A extends FlexoAction<A, T1, T2
 			if (getDefineDefaultCreationScheme()) {
 				CreateFlexoBehaviour createCreationScheme = CreateFlexoBehaviour.actionType.makeNewEmbeddedAction(getNewFlexoConcept(),
 						null, this);
-				createCreationScheme.setFlexoBehaviourName("create");
+				// "create" is a keyword: the default scheme is the anonymous one, declared as create() { ... }
+				createCreationScheme.setAnonymous(true);
 				createCreationScheme.setFlexoBehaviourClass(CreationScheme.class);
 				for (PropertyEntry<?> entry : getPropertiesUsedForCreationScheme()) {
 					BehaviourParameterEntry newEntry = createCreationScheme.newParameterEntry();
@@ -235,7 +236,6 @@ public abstract class AbstractCreateFlexoConcept<A extends FlexoAction<A, T1, T2
 					newEntry.setDefaultValue(entry.getDefaultValue());
 					newEntry.setParameterDescription(entry.getDescription());
 				}
-				System.out.println("action valide = " + createCreationScheme.isValid());
 				createCreationScheme.doAction();
 				CreationScheme creationScheme = (CreationScheme) createCreationScheme.getNewFlexoBehaviour();
 				for (PropertyEntry<?> entry : getPropertiesUsedForCreationScheme()) {
