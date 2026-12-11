@@ -56,7 +56,7 @@ import org.openflexo.foundation.fml.JavaImportDeclaration;
  * Imports added to a parsed unit (as New &gt; Element import does, CORE-F-32): each one on its own row, in their order, the blank row
  * after the group kept. Two imports added at once used to come out in reverse order, one of them on the row of the last parsed import
  * (P2PP-D-15). Also the other lists of FML whose last item has a postlude of its own: the parameters of a behaviour and the values of
- * an enum. Cases P2PP-D-15 does not cover are in KnownDefectsListTailInsertionTest (P2PP-D-16)
+ * an enum, and the additions made in the same update as a removal or a move of parsed children (P2PP-D-16)
  */
 public class TestImportsAddedToParsedUnit {
 
@@ -190,6 +190,159 @@ public class TestImportsAddedToParsedUnit {
 		d.setName("D");
 		e.addToValues(d);
 		assertEquals(ENUM.replace("\t\tB\n", "\t\tB,\n\t\tC,\n\t\tD\n"), unit.getFMLPrettyPrint());
+	}
+
+	private static final String TAIL_HEAD = "use org.openflexo.foundation.fml.rt.FMLRTModelSlot as FMLRT;\n\n";
+	private static final String TAIL_UNIT = TAIL_HEAD + "import java.lang.String;\nimport org.openflexo.foundation.fml.VirtualModel;\n\n"
+			+ "model M {\n}\n";
+
+	private static JavaImportDeclaration find(FMLCompilationUnit unit, String className) {
+		for (JavaImportDeclaration i : unit.getJavaImports()) {
+			if (i.getFullQualifiedClassName().equals(className)) {
+				return i;
+			}
+		}
+		throw new AssertionError(className);
+	}
+
+	/** The last parsed import removed, two added in the same update */
+	@Test
+	public void lastImportReplacedByTwo() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(TAIL_UNIT);
+		unit.removeFromJavaImports(find(unit, "org.openflexo.foundation.fml.VirtualModel"));
+		unit.addToJavaImports(javaImport(unit, "java.lang.Integer"));
+		unit.addToJavaImports(javaImport(unit, "java.lang.Boolean"));
+		assertEquals(TAIL_HEAD + "import java.lang.String;\nimport java.lang.Integer;\nimport java.lang.Boolean;\n\nmodel M {\n}\n",
+				unit.getFMLPrettyPrint());
+	}
+
+	/** A parsed import moved to the end, one added after it */
+	@Test
+	public void importMovedThenOneAdded() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(TAIL_UNIT);
+		JavaImportDeclaration string = find(unit, "java.lang.String");
+		unit.removeFromJavaImports(string);
+		unit.addToJavaImports(string);
+		unit.addToJavaImports(javaImport(unit, "java.lang.Integer"));
+		assertEquals(TAIL_HEAD + "import org.openflexo.foundation.fml.VirtualModel;\nimport java.lang.String;\nimport java.lang.Integer;\n\n"
+				+ "model M {\n}\n", unit.getFMLPrettyPrint());
+	}
+
+	/** The last parsed parameter removed, two added */
+	@Test
+	public void lastParameterReplacedByTwo() throws Exception {
+		String source = BEHAVIOUR.replace("(String a)", "(String a, String z)");
+		FMLCompilationUnit unit = TestFMLReindent.parse(source);
+		FlexoBehaviour b = unit.getVirtualModel().getFlexoBehaviours().get(0);
+		b.removeFromParameters(b.getParameters().get(1));
+		param(unit, b, "b");
+		param(unit, b, "c");
+		assertEquals(BEHAVIOUR.replace("(String a)", "(String a, String b, String c)"), unit.getFMLPrettyPrint());
+	}
+
+	/** The last value of a parsed enum replaced by two (row style, indented) */
+	@Test
+	public void lastEnumValueReplacedByTwo() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(ENUM);
+		FlexoEnum e = (FlexoEnum) unit.getVirtualModel().getAllRootFlexoConcepts().get(0);
+		e.removeFromValues(e.getValues().get(1));
+		FlexoEnumValue c = unit.getFMLModelFactory().newFlexoEnumValue();
+		c.setName("C");
+		e.addToValues(c);
+		FlexoEnumValue d = unit.getFMLModelFactory().newFlexoEnumValue();
+		d.setName("D");
+		e.addToValues(d);
+		assertEquals(ENUM.replace("\t\tB\n", "\t\tC,\n\t\tD\n"), unit.getFMLPrettyPrint());
+	}
+
+	/** The two last parsed imports removed, one added */
+	@Test
+	public void lastTwoImportsReplacedByOne() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(TAIL_UNIT.replace("VirtualModel;\n", "VirtualModel;\nimport java.lang.Double;\n"));
+		unit.removeFromJavaImports(find(unit, "org.openflexo.foundation.fml.VirtualModel"));
+		unit.removeFromJavaImports(find(unit, "java.lang.Double"));
+		unit.addToJavaImports(javaImport(unit, "java.lang.Boolean"));
+		assertEquals(TAIL_HEAD + "import java.lang.String;\nimport java.lang.Boolean;\n\nmodel M {\n}\n", unit.getFMLPrettyPrint());
+	}
+
+	/** The last parsed import removed, nothing added: the path P2PP-D-16 does not take */
+	@Test
+	public void lastImportRemoved() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(TAIL_UNIT);
+		unit.removeFromJavaImports(find(unit, "org.openflexo.foundation.fml.VirtualModel"));
+		assertEquals(TAIL_HEAD + "import java.lang.String;\n\nmodel M {\n}\n", unit.getFMLPrettyPrint());
+	}
+
+	private static final String THREE_IMPORTS_UNIT = TAIL_HEAD
+			+ "import java.lang.String;\nimport java.lang.Double;\nimport org.openflexo.foundation.fml.VirtualModel;\n\nmodel M {\n}\n";
+
+	/** First import moved after the second, the last removed, one added */
+	@Test
+	public void moveAndRemoveLastThenAdd() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(THREE_IMPORTS_UNIT);
+		JavaImportDeclaration string = find(unit, "java.lang.String");
+		unit.removeFromJavaImports(find(unit, "org.openflexo.foundation.fml.VirtualModel"));
+		unit.removeFromJavaImports(string);
+		unit.addToJavaImports(string);
+		unit.addToJavaImports(javaImport(unit, "java.lang.Integer"));
+		assertEquals(TAIL_HEAD + "import java.lang.Double;\nimport java.lang.String;\nimport java.lang.Integer;\n\nmodel M {\n}\n",
+				unit.getFMLPrettyPrint());
+	}
+
+	/** Middle import removed, last kept, two added */
+	@Test
+	public void middleRemovedTwoAdded() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(THREE_IMPORTS_UNIT);
+		unit.removeFromJavaImports(find(unit, "java.lang.Double"));
+		unit.addToJavaImports(javaImport(unit, "java.lang.Integer"));
+		unit.addToJavaImports(javaImport(unit, "java.lang.Boolean"));
+		assertEquals(TAIL_HEAD + "import java.lang.String;\nimport org.openflexo.foundation.fml.VirtualModel;\nimport java.lang.Integer;\nimport java.lang.Boolean;\n\nmodel M {\n}\n",
+				unit.getFMLPrettyPrint());
+	}
+
+	private static final String BEHAVIOUR_THREE_PARAMS = TAIL_HEAD + "import java.lang.String;\n\nmodel M {\n\n\tcreate::init(String a, String y, String z) {\n\t}\n\n}\n";
+
+	/** Two last parameters removed, two added */
+	@Test
+	public void twoLastParametersReplacedByTwo() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(BEHAVIOUR_THREE_PARAMS);
+		FlexoBehaviour b = unit.getVirtualModel().getFlexoBehaviours().get(0);
+		b.removeFromParameters(b.getParameters().get(2));
+		b.removeFromParameters(b.getParameters().get(1));
+		param(unit, b, "b");
+		param(unit, b, "c");
+		assertEquals(BEHAVIOUR_THREE_PARAMS.replace("(String a, String y, String z)", "(String a, String b, String c)"), unit.getFMLPrettyPrint());
+	}
+
+	/** Parameter moved to the end and the (old) last removed, one added */
+	@Test
+	public void parameterMovedLastRemovedOneAdded() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(BEHAVIOUR_THREE_PARAMS);
+		FlexoBehaviour b = unit.getVirtualModel().getFlexoBehaviours().get(0);
+		FlexoBehaviourArgument a = b.getParameters().get(0);
+		b.removeFromParameters(b.getParameters().get(2));
+		b.removeFromParameters(a);
+		b.addToParameters(a);
+		param(unit, b, "c");
+		assertEquals(BEHAVIOUR_THREE_PARAMS.replace("(String a, String y, String z)", "(String y, String a, String c)"), unit.getFMLPrettyPrint());
+	}
+
+	private static final String ENUM_THREE_VALUES = TAIL_HEAD + "model M {\n\n\tenum E {\n\t\tA,\n\t\tB,\n\t\tX\n\t}\n\n}\n";
+
+	/** Two last enum values removed, two added */
+	@Test
+	public void twoLastEnumValuesReplacedByTwo() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(ENUM_THREE_VALUES);
+		FlexoEnum e = (FlexoEnum) unit.getVirtualModel().getAllRootFlexoConcepts().get(0);
+		e.removeFromValues(e.getValues().get(2));
+		e.removeFromValues(e.getValues().get(1));
+		FlexoEnumValue c = unit.getFMLModelFactory().newFlexoEnumValue();
+		c.setName("C");
+		e.addToValues(c);
+		FlexoEnumValue d = unit.getFMLModelFactory().newFlexoEnumValue();
+		d.setName("D");
+		e.addToValues(d);
+		assertEquals(ENUM_THREE_VALUES.replace("\t\tB,\n\t\tX\n", "\t\tC,\n\t\tD\n"), unit.getFMLPrettyPrint());
 	}
 
 }
