@@ -70,7 +70,7 @@ public abstract class AbstractJavaImportNode<N extends Node>
 	@Override
 	public AbstractJavaImportNode<N> deserialize() {
 		if (getParent() instanceof FMLCompilationUnitNode) {
-			logger.info("Adding to import as " + getModelObject().getFullQualifiedClassName());
+			//logger.info("Adding to import as " + getModelObject().getFullQualifiedClassName());
 			((FMLCompilationUnitNode) getParent()).getModelObject().addToJavaImports(getModelObject());
 		}
 
