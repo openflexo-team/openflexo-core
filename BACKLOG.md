@@ -752,6 +752,32 @@ Left:
 - `TestJDBCVirtualModel{OneToMany,ManyToOne,ManyToMany}` were migrated but stay `@Ignore`d (legacy Hbn resource flow).
 - No test saves and reloads a VirtualModel created from a template.
 
+### CORE-F-31 — `New > VirtualModel import` on a compilation unit  ·  `IN PROGRESS`
+
+**GitHub:** [openflexo-team/openflexo-core#155](https://github.com/openflexo-team/openflexo-core/issues/155)
+
+**Problem.** A VirtualModel can only be imported in a compilation unit by typing the `import` in the FML text, or as a
+side effect of an edit that references it (`ensureResourceImport`). The browser offers no action to declare one.
+
+**Decision (2026-12-11).** A `New > VirtualModel import` action (`CreateVirtualModelImport`, group of `New > Virtual model`) on an
+`FMLCompilationUnit`. Its wizard offers any VirtualModel of the library, top-level or contained (a contained VirtualModel has a
+resource of its own: one `import` line in both cases), and an alias, defaulting to the name of the VirtualModel. One row
+(2026-12-11): "Declare an alias", a check box (checked by default), then the alias field, greyed out when the box is unchecked;
+unchecked, the import is anonymous. When it is checked, the alias is required. Refused: the unit itself, a VirtualModel already imported, an alias that is not an identifier, is an FML
+keyword or literal, or is already used by another import or a namespace (including the one the import itself declares). The import
+may add a `namespace` line for the resource center of the imported VirtualModel, as `ensureResourceImport` always does.
+
+**Done.**
+- Core: `CreateVirtualModelImport` (`fml.action`) over `FMLCompilationUnit.ensureResourceImport`, then sets the alias; no change
+  to the metamodel. The FML written is `import VirtualModel Alias from [uri];` or `import [uri];`.
+- UI: `CreateVirtualModelImportInitializer` / `CreateVirtualModelImportWizard`, step `DescribeVirtualModelImport.fib`.
+- Tests: `TestCreateVirtualModelImport` (flexo-foundation-test: aliased top-level, anonymous contained, alias required unless anonymous, refused cases, save and
+  reload), FIB validation in `TestFMLWizardFibs`.
+
+**Left.** Not yet checked in the running application. Not refused: importing a VirtualModel contained in the
+importing unit (allowed on purpose), or one that imports the unit back. The imported VirtualModel is loaded in the event thread
+when the wizard ends.
+
 ## Technical debt
 
 ### CORE-F-8 — Remove the XML serialization of VirtualModels and the deprecated FML API  ·  `DONE`
