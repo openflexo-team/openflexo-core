@@ -778,7 +778,9 @@ may add a `namespace` line for the resource center of the imported VirtualModel,
 - not refused: importing a VirtualModel contained in the importing unit (allowed on purpose), or one that imports the unit back;
 - the imported VirtualModel is loaded in the event thread when the wizard ends.
 
-### CORE-F-32 — `New > Element import`: import an element of a resource of any technology  ·  `IN PROGRESS`
+### CORE-F-32 — `New > Element import`: import an element of a resource of any technology  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#156](https://github.com/openflexo-team/openflexo-core/issues/156)
 
 **Problem.** An element of a resource (an OWL class, an XSD type...) can only be imported in a compilation unit by typing the
 `import` in the FML text, with the import of its resource. The browser offers no action for it, and nothing in the user interface
@@ -816,7 +818,8 @@ of an FML unit are refused (CORE-D-103): a VirtualModel is imported with `New > 
   `TestCreateXMLElementImport` (xml-ta-test: import and reload of an XSD type, `anyType` refused), FIB validation in
   `TestFMLWizardFibs`, `TestOWLFibs`, `TestXMLFibs`.
 
-**Left.** Checking the wizard in the running application. Accepted, to be confirmed in use:
+**Resolution (2026-12-11).** Done in openflexo-core, openflexo-ui, openflexo-owl and openflexo-xml; checked in the running
+application (an OWL individual imported from SKOS), which showed the import layout defect fixed as P2PP-D-15. Left, accepted:
 - an anonymous import of the resource that already exists receives the resource alias (the element import refers to its resource by
   that alias);
 - the resource is loaded in the event thread when it is chosen;

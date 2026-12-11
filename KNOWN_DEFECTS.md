@@ -440,6 +440,8 @@ OPENFLEXO_KNOWN_DEFECTS=1 ./gradlew :fml-cli-test:cleanTest :fml-cli-test:test -
 
 ### CORE-D-103 — The import of an FML element finds another element once the units are reloaded  ·  `TODO`
 
+**GitHub:** [openflexo-team/openflexo-core#157](https://github.com/openflexo-team/openflexo-core/issues/157)
+
 **Symptom.** An `ElementImportDeclaration` designates an element of a resource by its local identifier
 (`InnerResourceData.getLocalIdentifier()`). For an FML object (a FlexoConcept of another unit) it is its FlexoID: `import FlexoConcept
 ShapeConcept from [Shapes:"FLX-4"];`. The textual FML does not keep the FlexoIDs: they are numbered again when the unit is parsed, so
