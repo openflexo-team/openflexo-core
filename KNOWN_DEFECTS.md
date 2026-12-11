@@ -438,6 +438,24 @@ OPENFLEXO_KNOWN_DEFECTS=1 ./gradlew :fml-cli-test:cleanTest :fml-cli-test:test -
 
 **Workaround.** Open the unit that imports the cycle (`CrossImports`), or any unit of the cycle other than DerivedA.
 
+### CORE-D-103 — The import of an FML element finds another element once the units are reloaded  ·  `TODO`
+
+**Symptom.** An `ElementImportDeclaration` designates an element of a resource by its local identifier
+(`InnerResourceData.getLocalIdentifier()`). For an FML object (a FlexoConcept of another unit) it is its FlexoID: `import FlexoConcept
+ShapeConcept from [Shapes:"FLX-4"];`. The textual FML does not keep the FlexoIDs: they are numbered again when the unit is parsed, so
+after a reload `FLX-4` designates another concept of the imported unit (Edge instead of Shape), with no warning.
+
+**Verified.** 2026-12-11, on the 3.0 branch: a FlexoConcept Shape imported with `ensureElementImport`, saved, then read in a fresh
+service manager, is found as Edge (found while writing `New > Element import`, CORE-F-32, which now refuses FML objects for this
+reason). Technologies whose local identifier is a name or a URI (OWL, XML complex types) are not affected
+(`TestCreateOWLElementImport`, `TestCreateXMLElementImport`).
+
+**How to reproduce.** In a unit, `ensureElementImport(concept, false)` on a concept of another unit that is not its first one; save;
+read the unit in a fresh service manager (as `TestCreateElementImport` did before the refusal); the import designates another concept.
+
+**To decide.** Give FML objects a stable local identifier (the URI of a concept, the name of a property in its concept) and resolve it
+in `CompilationUnitResource.findObject`; `New > Element import` could then accept them.
+
 ## Inheritance
 
 ### CORE-D-17 — `super.<behaviour>()` gives null when the concept extends several concepts  ·  `TODO`

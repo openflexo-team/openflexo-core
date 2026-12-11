@@ -778,6 +778,50 @@ may add a `namespace` line for the resource center of the imported VirtualModel,
 - not refused: importing a VirtualModel contained in the importing unit (allowed on purpose), or one that imports the unit back;
 - the imported VirtualModel is loaded in the event thread when the wizard ends.
 
+### CORE-F-32 — `New > Element import`: import an element of a resource of any technology  ·  `IN PROGRESS`
+
+**Problem.** An element of a resource (an OWL class, an XSD type...) can only be imported in a compilation unit by typing the
+`import` in the FML text, with the import of its resource. The browser offers no action for it, and nothing in the user interface
+lets one choose an element of a resource of any technology.
+
+**Decision (2026-12-11).** A `New > Element import` action (`CreateElementImport`, next to `New > VirtualModel import`) on an
+`FMLCompilationUnit`. Its wizard chooses the technology, then a type of resource of that technology (its resource factories,
+`TechnologyAdapter.getAvailableResourceTypes()`), then a resource of that type (with `FIBResourceSelector`, filtered on the
+technology and on the class of the data of that type), then the element, with one of the selectors that the
+technology adapter declares for that type of resource (a hook of the technology adapter controller mapping a type of resource to one
+or several element selectors, e.g. `FIBOWLIndividualSelector` for the individuals of an ontology). No model slot is handled: the action
+declares no `use` (an import does not need one). It declares the import of the resource when the unit has none. Both aliases are
+editable: the element's (defaulting to `defaultAbbrevName()`, with the "declare an alias" check box of CORE-F-31) and the resource's
+(defaulting to the name of the resource; greyed out, and kept, when the unit already imports the resource under an alias). The objects
+of an FML unit are refused (CORE-D-103): a VirtualModel is imported with `New > VirtualModel import`.
+
+**Done.**
+- Core: `CreateElementImport` (`fml.action`) over `ensureResourceImport` (then the resource alias) and `ensureElementImport` (then the
+  element alias); no change to the metamodel. FML written: `import OWLClass CAT from [ANIMALS:"Cat"];`. Refused: no technology, type
+  of resource, resource or element; a resource of another type or technology; the unit itself; an FML object; an element of another
+  resource, without identifier, or that its resource does not find again by that identifier (the resolution the import uses when the
+  unit is read: an XSD type outside the metamodel's URI space, such as `anyType`); an element already imported; an alias that is not an
+  identifier, is a keyword or literal, is already used by an import, a namespace (including the one the import declares) or a use, or
+  the same alias for the element and the resource. A refused action changes nothing.
+- UI hook (flexo-ui): `TechnologyAdapterController.initializeElementSelectors()` / `registerElementSelector(resourceType, labelKey,
+  elementType, componentFile)` / `getElementSelectors(resourceType)`, `ElementSelectorDescriptor`; the `.fib` of a selector has an
+  `ElementSelection` (resource data, element) as data.
+- Wizard (fml-technologyadapter-ui): `CreateElementImportInitializer` / `CreateElementImportWizard`, step `DescribeElementImport.fib`,
+  which shows the selector's `.fib` through `dynamicComponentFile`.
+- Selectors declared: OWL classes, properties and individuals (openflexo-owl), XML complex types of an XSD metamodel (openflexo-xml).
+  Not declared: the property selector of XML (an import cannot find an XML property again), the cell-range selector of XLSX (a cell
+  range has no identifier an import can find again).
+- Tests: `TestCreateElementImport` (flexo-foundation-test: choices in order, refused FML object and unit itself, nothing changed),
+  `TestCreateOWLElementImport` (owl-ta-test: aliases, refused aliases, anonymous import, save and reload),
+  `TestCreateXMLElementImport` (xml-ta-test: import and reload of an XSD type, `anyType` refused), FIB validation in
+  `TestFMLWizardFibs`, `TestOWLFibs`, `TestXMLFibs`.
+
+**Left.** Checking the wizard in the running application. Accepted, to be confirmed in use:
+- an anonymous import of the resource that already exists receives the resource alias (the element import refers to its resource by
+  that alias);
+- the resource is loaded in the event thread when it is chosen;
+- only activated technologies are listed.
+
 ## Technical debt
 
 ### CORE-F-8 — Remove the XML serialization of VirtualModels and the deprecated FML API  ·  `DONE`
