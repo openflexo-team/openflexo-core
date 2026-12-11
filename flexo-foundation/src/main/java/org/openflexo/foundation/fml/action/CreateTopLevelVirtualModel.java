@@ -75,7 +75,7 @@ public class CreateTopLevelVirtualModel
 	private static final Logger logger = Logger.getLogger(CreateTopLevelVirtualModel.class.getPackage().getName());
 
 	public static FlexoActionFactory<CreateTopLevelVirtualModel, RepositoryFolder<CompilationUnitResource, ?>, FMLObject> actionType = new FlexoActionFactory<CreateTopLevelVirtualModel, RepositoryFolder<CompilationUnitResource, ?>, FMLObject>(
-			"virtual_model", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1,
+			"top_level_virtual_model", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1,
 			FlexoActionFactory.ADD_ACTION_TYPE) {
 
 		/**

@@ -66,7 +66,7 @@ public class CreateTypeDeclaration extends FlexoAction<CreateTypeDeclaration, FM
 	private static final Logger logger = Logger.getLogger(CreateTypeDeclaration.class.getPackage().getName());
 
 	public static FlexoActionFactory<CreateTypeDeclaration, FMLCompilationUnit, FMLObject> actionType = new FlexoActionFactory<CreateTypeDeclaration, FMLCompilationUnit, FMLObject>(
-			"create_type_declaration", FlexoActionFactory.advancedGroup, FlexoActionFactory.NORMAL_ACTION_TYPE) {
+			"type_declaration", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1, FlexoActionFactory.ADD_ACTION_TYPE) {
 
 		/**
 		 * Factory method

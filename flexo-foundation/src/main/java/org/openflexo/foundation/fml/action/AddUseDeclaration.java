@@ -66,7 +66,7 @@ public class AddUseDeclaration extends FlexoAction<AddUseDeclaration, FMLCompila
 	private static final Logger logger = Logger.getLogger(AddUseDeclaration.class.getPackage().getName());
 
 	public static FlexoActionFactory<AddUseDeclaration, FMLCompilationUnit, FMLObject> actionType = new FlexoActionFactory<AddUseDeclaration, FMLCompilationUnit, FMLObject>(
-			"declare_use_of_model_slot", FlexoActionFactory.advancedGroup, FlexoActionFactory.NORMAL_ACTION_TYPE) {
+			"use_declaration", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1, FlexoActionFactory.ADD_ACTION_TYPE) {
 
 		/**
 		 * Factory method

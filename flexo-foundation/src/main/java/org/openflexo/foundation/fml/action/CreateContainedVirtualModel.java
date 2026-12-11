@@ -72,7 +72,7 @@ public class CreateContainedVirtualModel extends AbstractCreateVirtualModel<Crea
 	private static final Logger logger = Logger.getLogger(CreateContainedVirtualModel.class.getPackage().getName());
 
 	public static FlexoActionFactory<CreateContainedVirtualModel, FMLObject, FMLObject> actionType = new FlexoActionFactory<CreateContainedVirtualModel, FMLObject, FMLObject>(
-			"virtual_model", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1,
+			"contained_virtual_model", FlexoActionFactory.newMenu, FlexoActionFactory.newMenuGroup1,
 			FlexoActionFactory.ADD_ACTION_TYPE) {
 
 		/**
