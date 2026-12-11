@@ -42,7 +42,10 @@ import java.io.FileNotFoundException;
 import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
@@ -769,6 +772,17 @@ public interface FMLCompilationUnit extends FMLObject, FMLPrettyPrintable, Resou
 		@Override
 		@Deprecated
 		public FlexoConcept getFlexoConcept(String flexoConceptNameOrURI) {
+			return performGetFlexoConcept(flexoConceptNameOrURI, Collections.newSetFromMap(new IdentityHashMap<>()));
+		}
+
+		/**
+		 * Looks the concept up in this unit, then in the units it imports: each unit is visited once, so that units importing each other
+		 * do not loop forever (CORE-D-44)
+		 */
+		private FlexoConcept performGetFlexoConcept(String flexoConceptNameOrURI, Set<FMLCompilationUnit> visited) {
+			if (!visited.add(this)) {
+				return null;
+			}
 			if (getVirtualModel() != null) {
 				if (getVirtualModel().getName().equals(flexoConceptNameOrURI)) {
 					return getVirtualModel();
@@ -804,8 +818,9 @@ public interface FMLCompilationUnit extends FMLObject, FMLPrettyPrintable, Resou
 					FlexoResource resource = getServiceManager().getResourceManager().getResource(resourceURI);
 					if (resource instanceof CompilationUnitResource && resource.isLoaded()) {
 						FMLCompilationUnit importedCompilationUnit = ((CompilationUnitResource) resource).getCompilationUnit();
-						if (importedCompilationUnit != this) {
-							FlexoConcept returned = importedCompilationUnit.getFlexoConcept(flexoConceptNameOrURI);
+						if (importedCompilationUnit instanceof FMLCompilationUnitImpl && !visited.contains(importedCompilationUnit)) {
+							FlexoConcept returned = ((FMLCompilationUnitImpl) importedCompilationUnit).performGetFlexoConcept(flexoConceptNameOrURI,
+									visited);
 							if (returned != null) {
 								return returned;
 							}

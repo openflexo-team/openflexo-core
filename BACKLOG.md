@@ -752,7 +752,7 @@ Left:
 - `TestJDBCVirtualModel{OneToMany,ManyToOne,ManyToMany}` were migrated but stay `@Ignore`d (legacy Hbn resource flow).
 - No test saves and reloads a VirtualModel created from a template.
 
-### CORE-F-31 — `New > VirtualModel import` on a compilation unit  ·  `IN PROGRESS`
+### CORE-F-31 — `New > VirtualModel import` on a compilation unit  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#155](https://github.com/openflexo-team/openflexo-core/issues/155)
 
@@ -774,9 +774,9 @@ may add a `namespace` line for the resource center of the imported VirtualModel,
 - Tests: `TestCreateVirtualModelImport` (flexo-foundation-test: aliased top-level, anonymous contained, alias required unless anonymous, refused cases, save and
   reload), FIB validation in `TestFMLWizardFibs`.
 
-**Left.** Not yet checked in the running application. Not refused: importing a VirtualModel contained in the
-importing unit (allowed on purpose), or one that imports the unit back. The imported VirtualModel is loaded in the event thread
-when the wizard ends.
+**Resolution (2026-12-11).** Done in openflexo-core and openflexo-ui; checked in the running application. Left, accepted:
+- not refused: importing a VirtualModel contained in the importing unit (allowed on purpose), or one that imports the unit back;
+- the imported VirtualModel is loaded in the event thread when the wizard ends.
 
 ## Technical debt
 

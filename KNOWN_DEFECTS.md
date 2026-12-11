@@ -304,24 +304,6 @@ to "the first DropScheme declared by the bound concept", which is right by luck 
 **Workaround.** Pass the arguments explicitly in the call — `new FunctionalGoalGR::createFunctionalGoal("Goal", "", "")` — which makes
 the arity match. They then act as the values the drop dialog starts from.
 
-### CORE-D-44 — Looking up an unknown concept loops forever between compilation units that import each other  ·  `TODO`
-
-**GitHub:** [openflexo-team/openflexo-core#41](https://github.com/openflexo-team/openflexo-core/issues/41)
-
-**Symptom.** `StackOverflowError`, the stack made of `FMLCompilationUnit$FMLCompilationUnitImpl.getFlexoConcept(FMLCompilationUnit.java:814)`
-only.
-
-**Verified (2026-11-09).** Reached by a first version of CORE-F-8 phase 4, which looked the concept of a role up in its declaring
-compilation unit by URI: loading Formose (`FormodContainerUIsTest.test0LoadFormose`, formod-module) then overflowed. That call was
-removed (the role looks its concept up in the `VirtualModelLibrary`, as before); the defect itself is not fixed.
-
-**Mechanism — read in the code.** The deprecated `FMLCompilationUnit.getFlexoConcept(String)` searches its VirtualModel, then calls
-itself on each loaded imported compilation unit, skipping only itself: when two units import each other and neither declares the name,
-the calls never end.
-
-**Expected.** A lookup visits each compilation unit once (a set of visited units), or the method goes with the other deprecated API
-(phase 5 of CORE-F-8).
-
 ### CORE-D-56 — A statement written without braces is printed back with braces and a broken indentation  ·  `TODO`
 
 **GitHub:** [openflexo-team/openflexo-core#42](https://github.com/openflexo-team/openflexo-core/issues/42)

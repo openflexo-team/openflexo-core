@@ -297,6 +297,29 @@ of a concept and the event of a listener carried their reference outside any PAM
 behaviours, parameters and properties by `FMLNamedReference` (compared by name, resolved by the holder). All eight steps pass. The
 behaviour of `end match ... unmatched: someMethod(...)` is parsed since CORE-D-2 was fixed (2026-11-12): the test no longer sets it.
 
+### CORE-D-44 — Looking up an unknown concept loops forever between compilation units that import each other  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#41](https://github.com/openflexo-team/openflexo-core/issues/41)
+
+**Symptom.** `StackOverflowError`, the stack made of `FMLCompilationUnit$FMLCompilationUnitImpl.getFlexoConcept(FMLCompilationUnit.java:814)`
+only.
+
+**Verified (2026-11-09).** Reached by a first version of CORE-F-8 phase 4, which looked the concept of a role up in its declaring
+compilation unit by URI: loading Formose (`FormodContainerUIsTest.test0LoadFormose`, formod-module) then overflowed. That call was
+removed (the role looks its concept up in the `VirtualModelLibrary`, as before); the defect itself is not fixed.
+
+**Mechanism — read in the code.** The deprecated `FMLCompilationUnit.getFlexoConcept(String)` searches its VirtualModel, then calls
+itself on each loaded imported compilation unit, skipping only itself: when two units import each other and neither declares the name,
+the calls never end.
+
+**Found again (2026-12-11)** in the running application: typing the name of a new concept in the `New > FlexoConcept` wizard of a unit
+importing another one that imports it back (`CreateFlexoConceptWizard.java:171` checks that the name is free with this method).
+
+**Fix (2026-12-11).** `getFlexoConcept(String)` delegates to `performGetFlexoConcept(name, visited)`, which visits each compilation unit
+once (an identity set, as `lookupFlexoConceptWithName` already did): an unknown name gives `null`, a known one is still found through
+the cycle. The method stays deprecated (CORE-F-8 phase 5). Test: `TestCoreD44` (flexo-foundation-test, units `A -> B -> A` and
+`B -> C`), which overflowed before the fix.
+
 ### CORE-D-45 — Validating or printing a VirtualModel marks its resource modified  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#73](https://github.com/openflexo-team/openflexo-core/issues/73)
