@@ -345,4 +345,21 @@ public class TestImportsAddedToParsedUnit {
 		assertEquals(ENUM_THREE_VALUES.replace("\t\tB,\n\t\tX\n", "\t\tC,\n\t\tD\n"), unit.getFMLPrettyPrint());
 	}
 
+	/** The last value of a parsed enum removed, nothing added (row style, indented) */
+	@Test
+	public void lastEnumValueRemoved() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(ENUM_THREE_VALUES);
+		FlexoEnum e = (FlexoEnum) unit.getVirtualModel().getAllRootFlexoConcepts().get(0);
+		e.removeFromValues(e.getValues().get(2));
+		assertEquals(ENUM_THREE_VALUES.replace("\t\tB,\n\t\tX\n", "\t\tB\n"), unit.getFMLPrettyPrint());
+	}
+
+	/** The last parameter of a parsed behaviour removed, nothing added */
+	@Test
+	public void lastParameterRemoved() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(BEHAVIOUR_THREE_PARAMS);
+		FlexoBehaviour b = unit.getVirtualModel().getFlexoBehaviours().get(0);
+		b.removeFromParameters(b.getParameters().get(2));
+		assertEquals(BEHAVIOUR_THREE_PARAMS.replace("(String a, String y, String z)", "(String a, String y)"), unit.getFMLPrettyPrint());
+	}
 }
