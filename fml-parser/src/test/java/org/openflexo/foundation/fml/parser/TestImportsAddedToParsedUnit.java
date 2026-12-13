@@ -40,6 +40,7 @@
 package org.openflexo.foundation.fml.parser;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -361,5 +362,33 @@ public class TestImportsAddedToParsedUnit {
 		FlexoBehaviour b = unit.getVirtualModel().getFlexoBehaviours().get(0);
 		b.removeFromParameters(b.getParameters().get(2));
 		assertEquals(BEHAVIOUR_THREE_PARAMS.replace("(String a, String y, String z)", "(String a, String y)"), unit.getFMLPrettyPrint());
+	}
+
+	/** A parameter moved to the front and the last one removed in the same update (P2PP-D-21): the separators stay between the items */
+	@Test
+	public void parameterMovedToFrontLastRemoved() throws Exception {
+		FMLCompilationUnit unit = TestFMLReindent.parse(BEHAVIOUR_THREE_PARAMS);
+		FlexoBehaviour b = unit.getVirtualModel().getFlexoBehaviours().get(0);
+		b.moveParameterToIndex(b.getParameters().get(1), 0);
+		b.removeFromParameters(b.getParameters().get(2));
+		assertEquals(BEHAVIOUR_THREE_PARAMS.replace("(String a, String y, String z)", "(String y, String a)"), unit.getFMLPrettyPrint());
+	}
+
+	/**
+	 * Two lists of rows in one node, the second one with a comment above its first item: removing the only item of the first list and the
+	 * last item of the second in the same update (found by the review of P2PP-F-3: a zone that went up to the comment overlapped the end of
+	 * the first list). Strict mode, set by the tests, makes an overlap throw.
+	 */
+	@Test
+	public void useRemovedAndLastImportRemovedUnderAComment() throws Exception {
+		String source = String.join("\n", "use org.openflexo.foundation.fml.rt.FMLRTModelSlot as FMLRT;", "", "// the imports", "import java.lang.String;",
+				"import org.openflexo.foundation.fml.VirtualModel;", "", "@URI(\"http://openflexo.org/test/ImportsAdded.fml\")",
+				"public model ImportsAdded {", "}", "");
+		FMLCompilationUnit unit = TestFMLReindent.parse(source);
+		unit.removeFromUseDeclarations(unit.getUseDeclarations().get(0));
+		unit.removeFromJavaImports(unit.getJavaImports().get(1));
+		String fml = unit.getFMLPrettyPrint();
+		assertTrue(fml, fml.contains("// the imports\nimport java.lang.String;\n\n@URI"));
+		assertTrue(fml, !fml.contains("use ") && !fml.contains("VirtualModel;"));
 	}
 }
