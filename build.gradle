@@ -11,3 +11,11 @@ buildscript {
 
 version = "3.0"
 apply plugin: 'org.openflexo.buildconfig'
+
+// An overlap of the modifications of a text derived by p2pp (the pretty-print that keeps the parsed text) is an error in the tests, a
+// warning in the applications (P2PP-F-3 of p2pp)
+subprojects {
+  tasks.withType(Test).configureEach {
+    systemProperty 'p2pp.strict', 'true'
+  }
+}
