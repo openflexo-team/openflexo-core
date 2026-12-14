@@ -227,7 +227,8 @@ public class FMLSimplePropertyValueNode<M extends FMLObject, T>
 				}
 			}
 
-			if (value instanceof InnerResourceData) {
+			// An object of an FML unit cannot be imported by its identifier (CORE-D-103)
+			if (value instanceof InnerResourceData && !(value instanceof FMLObject)) {
 				ElementImportDeclaration[] importDeclaration = new ElementImportDeclaration[1];
 				getCompilationUnit().runWithoutMarkingModified(
 						() -> importDeclaration[0] = getCompilationUnit().ensureElementImport(castType(value), false));

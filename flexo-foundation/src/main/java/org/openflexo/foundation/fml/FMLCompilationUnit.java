@@ -529,6 +529,19 @@ public interface FMLCompilationUnit extends FMLObject, FMLPrettyPrintable, Resou
 	public <RD extends ResourceData<RD> & FlexoObject, R extends FlexoResource<RD>> ElementImportDeclaration ensureResourceImport(
 			R resource, boolean anonymous) throws FileNotFoundException, ResourceLoadingCancelledException, OpenflexoRuntimeException;
 
+	/**
+	 * Ensures that the supplied element of a resource is imported in this unit, as an object of its resource
+	 * ({@code import Type name from [Resource:"id"];}).
+	 * 
+	 * @param element
+	 *            the element, which must not be an {@link FMLObject}: the identifier of an object of an FML unit is not kept by the
+	 *            textual FML (CORE-D-103); import its VirtualModel instead
+	 * @param anonymous
+	 *            true for an import with no alias
+	 * @return the import declaration, the existing one when the element is already imported
+	 * @throws IllegalArgumentException
+	 *             when the element is an {@link FMLObject}
+	 */
 	public <RD extends ResourceData<RD> & FlexoObject, E extends InnerResourceData<RD> & FlexoObject> ElementImportDeclaration ensureElementImport(
 			E element, boolean anonymous);
 
@@ -1572,6 +1585,9 @@ public interface FMLCompilationUnit extends FMLObject, FMLPrettyPrintable, Resou
 				E element, boolean anonymous) {
 			if (element == null) {
 				return null;
+			}
+			if (element instanceof FMLObject) {
+				throw new IllegalArgumentException("An object of an FML unit cannot be imported by its identifier (CORE-D-103): " + element);
 			}
 			ElementImportDeclaration elementDeclaration = retrieveImportDeclaration(element);
 			if (elementDeclaration == null && getFMLModelFactory() != null) {

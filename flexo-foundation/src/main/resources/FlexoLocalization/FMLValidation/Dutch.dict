@@ -30,6 +30,7 @@ add_individual_action_must_define_an_ontology_class_description=Een actie voor h
 add_shape_action_does_not_address_a_valid_shape_flexo_role=De actie voor het toevoegen van een vorm wijst geen geldige vorm-FlexoRole aan
 add_shape_action_does_not_have_a_valid_container=De actie voor het toevoegen van een vorm heeft geen geldige container
 add_shape_action_must_have_a_valid_container_description=Een actie voor het toevoegen van een vorm moet een geldige container opgeven
+an_object_of_an_fml_unit_cannot_be_imported_by_its_identifier=Een object van een FML-eenheid kan niet via zijn identificatie worden ge\u00EFmporteerd: importeer zijn VirtualModel
 an_overriding_behaviour_cannot_declare_more_checked_exceptions=Een overschrijvend gedrag kan geen extra gecontroleerde exceptions declareren
 argument_type_must_be_declared=Het type van het argument moet worden gedeclareerd
 assign_action_to_flexo_role_($flexoRole.flexoRoleName)=Actie toewijzen aan de FlexoRole ($flexoRole.flexoRoleName)

@@ -30,6 +30,7 @@ add_individual_action_must_define_an_ontology_class_description=Une action d'ajo
 add_shape_action_does_not_address_a_valid_shape_flexo_role=L'action d'ajout de forme ne d\u00E9signe pas de FlexoRole de forme valide
 add_shape_action_does_not_have_a_valid_container=L'action d'ajout de forme n'a pas de conteneur valide
 add_shape_action_must_have_a_valid_container_description=Une action d'ajout de forme doit d\u00E9signer un conteneur valide
+an_object_of_an_fml_unit_cannot_be_imported_by_its_identifier=Un objet d'une unit\u00E9 FML ne peut pas \u00EAtre import\u00E9 par son identifiant : importez son VirtualModel
 an_overriding_behaviour_cannot_declare_more_checked_exceptions=Un comportement qui en red\u00E9finit un autre ne peut pas d\u00E9clarer davantage d'exceptions v\u00E9rifi\u00E9es
 argument_type_must_be_declared=Le type de l'argument doit \u00EAtre d\u00E9clar\u00E9
 assign_action_to_flexo_role_($flexoRole.flexoRoleName)=Affecter l'action au FlexoRole ($flexoRole.flexoRoleName)

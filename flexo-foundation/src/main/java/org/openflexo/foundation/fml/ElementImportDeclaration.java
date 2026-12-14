@@ -54,6 +54,7 @@ import org.openflexo.connie.type.TypeUtils;
 import org.openflexo.foundation.OpenflexoRuntimeException;
 import org.openflexo.foundation.FlexoObject;
 import org.openflexo.foundation.FlexoServiceManager;
+import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.fml.validation.BindingIsRequiredAndMustBeValid;
 import org.openflexo.foundation.fml.validation.BindingMustBeValid;
 import org.openflexo.foundation.fml.validation.TypeMustBeResolved;
@@ -86,6 +87,11 @@ import org.openflexo.pamela.validation.ValidationRule;
  * {@link NamespaceDeclaration}). The referenced object is retrieved on demand (see {@link #getReferencedObject()}).
  * <p>
  * Importing a VirtualModel is required to use its name as a type, including for a VirtualModel contained in the importing one.
+ * <p>
+ * An object of an FML unit (a FlexoConcept, a property, a behaviour of another VirtualModel) cannot be imported as an object of its
+ * resource: its identifier is its FlexoID, which the textual FML does not keep, so that the import would designate another object once
+ * the unit is read again (CORE-D-103). Such an import designates nothing (see {@link #designatesAnObjectOfAnFMLUnit()}) and is reported
+ * by validation; import the VirtualModel instead.
  *
  * @author sylvain
  *
@@ -158,6 +164,14 @@ public interface ElementImportDeclaration extends FMLPrettyPrintable {
 	public void clearReferencedObject();
 
 	public boolean isReferencedObjectLoaded();
+
+	/**
+	 * Tell if this import designates an object inside an FML unit ({@code import Type name from [Unit:"id"];} where {@code Unit} is a
+	 * {@link CompilationUnitResource}). Such an import is not supported (CORE-D-103): it designates nothing.
+	 * 
+	 * @return true when the object reference is set and the resource reference designates an FML unit
+	 */
+	public boolean designatesAnObjectOfAnFMLUnit();
 
 	public Type getAnalyzedType();
 
@@ -360,6 +374,11 @@ public interface ElementImportDeclaration extends FMLPrettyPrintable {
 
 					// Is that a Resource ?
 					FlexoResource<?> resource = serviceManager.getResourceManager().getResource(resourceURI);
+					// The identifier of an object of an FML unit is not kept by the textual FML (CORE-D-103): no need to load the unit
+					if (resource instanceof CompilationUnitResource && objectReference != null) {
+						return null;
+					}
+
 					if (resource != null) {
 
 						// System.out.println("resource=" + resource);
@@ -414,6 +433,23 @@ public interface ElementImportDeclaration extends FMLPrettyPrintable {
 			System.exit(-1);*/
 			return null;
 
+		}
+
+		@Override
+		public boolean designatesAnObjectOfAnFMLUnit() {
+			if (!getObjectReference().isSet() || !getObjectReference().isValid() || getResourceData() == null || getResourceData().getServiceManager() == null) {
+				return false;
+			}
+			try {
+				if (getResourceReference().isSet() && getResourceReference().isValid()) {
+					String resourceURI = getResourceReference().getBindingValue(getReflectedBindingEvaluationContext());
+					return resourceURI != null && getResourceData().getServiceManager().getResourceManager()
+							.getResource(resourceURI) instanceof CompilationUnitResource;
+				}
+			} catch (TypeMismatchException | NullReferenceException | ReflectiveOperationException e) {
+				return false;
+			}
+			return false;
 		}
 
 		private FlexoObject findObjectInResource(FlexoResource<?> resource, String identifier) {
@@ -522,8 +558,29 @@ public interface ElementImportDeclaration extends FMLPrettyPrintable {
 		@Override
 		public ValidationIssue<ImportDeclarationMustAddressValidReferencedObject, ElementImportDeclaration> applyValidation(
 				ElementImportDeclaration importDeclaration) {
-			if (importDeclaration.getReferencedObject() == null) {
+			// Reported by FMLUnitObjectCannotBeImported
+			if (importDeclaration.getReferencedObject() == null && !importDeclaration.designatesAnObjectOfAnFMLUnit()) {
 				return new ValidationError<>(this, importDeclaration, "import_declaration_must_reference_a_valid_object");
+			}
+			return null;
+		}
+
+	}
+
+	/**
+	 * An object of an FML unit cannot be imported as an object of its resource (CORE-D-103): import its VirtualModel instead.
+	 */
+	@DefineValidationRule
+	public static class FMLUnitObjectCannotBeImported extends ValidationRule<FMLUnitObjectCannotBeImported, ElementImportDeclaration> {
+		public FMLUnitObjectCannotBeImported() {
+			super(ElementImportDeclaration.class, "an_object_of_an_fml_unit_cannot_be_imported_by_its_identifier");
+		}
+
+		@Override
+		public ValidationIssue<FMLUnitObjectCannotBeImported, ElementImportDeclaration> applyValidation(
+				ElementImportDeclaration importDeclaration) {
+			if (importDeclaration.designatesAnObjectOfAnFMLUnit()) {
+				return new ValidationError<>(this, importDeclaration, "an_object_of_an_fml_unit_cannot_be_imported_by_its_identifier");
 			}
 			return null;
 		}

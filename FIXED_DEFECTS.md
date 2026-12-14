@@ -497,6 +497,41 @@ fails line 31, `root.applicableDerivedB[null] == derivedB`. First met in `formod
 
 **Fix.** The modification time of the `.fml` is stored with its metadata (`fmlLastModified`) and compared for equality: the metadata are used only when they were written for the current contents of the file. `forceUpdateDependencies` uses them when they are up to date (it activates the required technologies first, as the parsing did, so that an import of a resource of a technology not active yet is found). The first start after this change parses every `.fml` of the directory resource centers once, to write the new key.
 
+### CORE-D-103 — The import of an FML element finds another element once the units are reloaded  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#157](https://github.com/openflexo-team/openflexo-core/issues/157)
+
+**Symptom.** An `ElementImportDeclaration` designates an element of a resource by its local identifier
+(`InnerResourceData.getLocalIdentifier()`). For an FML object (a FlexoConcept of another unit) it is its FlexoID: `import FlexoConcept
+ShapeConcept from [Shapes:"FLX-4"];`. The textual FML does not keep the FlexoIDs: they are numbered again when the unit is parsed, so
+after a reload `FLX-4` designates another concept of the imported unit (Edge instead of Shape), with no warning.
+
+**Verified.** 2026-12-11, on the 3.0 branch: a FlexoConcept Shape imported with `ensureElementImport`, saved, then read in a fresh
+service manager, is found as Edge (found while writing `New > Element import`, CORE-F-32, which now refuses FML objects for this
+reason). Technologies whose local identifier is a name or a URI (OWL, XML complex types) are not affected
+(`TestCreateOWLElementImport`, `TestCreateXMLElementImport`).
+
+**How to reproduce.** In a unit, `ensureElementImport(concept, false)` on a concept of another unit that is not its first one; save;
+read the unit in a fresh service manager (as `TestCreateElementImport` did before the refusal); the import designates another concept.
+
+**Decided with the user (2026-12-14).** Such imports are forbidden rather than given a stable identifier: nothing in the workspace
+uses them, and a unit is imported as a whole (its VirtualModel) to use its concepts.
+
+**Cause.** The local identifier of an FML object is `<user>-<FlexoID>`, resolved by FlexoID (`PamelaResourceImpl.findObject`); the
+textual FML does not keep the FlexoIDs, which are numbered again at each parse.
+
+**Fix.**
+- `FMLCompilationUnit.ensureElementImport` throws `IllegalArgumentException` for an `FMLObject`; the pretty-print of a property value
+  (`FMLSimplePropertyValueNode`) no longer declares such an import.
+- An import whose object reference designates an object of an FML unit (`[Unit:"id"]` with `Unit` a `CompilationUnitResource`)
+  resolves to nothing, instead of the object that has that FlexoID (`ElementImportDeclaration.designatesAnObjectOfAnFMLUnit`).
+- Validation reports it with a dedicated error, `FMLUnitObjectCannotBeImported` ("import its VirtualModel"), instead of the generic
+  "must reference a valid object".
+- `New > Element import` already refused FML objects (CORE-F-32).
+
+**Tests.** `TestCreateElementImport` (flexo-foundation-test): `ensureElementImport` refuses a concept of another unit; an import of it
+written by hand designates nothing and is reported by the new rule only.
+
 ## Instantiation
 
 ### CORE-D-15 — `new Child()` creates an instance of the parent when the child virtual model only inherits its creation scheme  ·  `DONE`

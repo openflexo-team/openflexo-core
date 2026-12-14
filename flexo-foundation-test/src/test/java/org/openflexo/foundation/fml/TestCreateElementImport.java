@@ -39,12 +39,16 @@
 package org.openflexo.foundation.fml;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -54,17 +58,21 @@ import org.openflexo.foundation.fml.action.CreateElementImport;
 import org.openflexo.foundation.fml.action.CreateFlexoConcept;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.fml.rm.CompilationUnitResourceFactory;
+import org.openflexo.connie.DataBinding;
 import org.openflexo.foundation.resource.DirectoryResourceCenter;
 import org.openflexo.foundation.resource.SaveResourceException;
 import org.openflexo.foundation.test.OpenflexoTestCase;
 import org.openflexo.pamela.exceptions.ModelDefinitionException;
+import org.openflexo.pamela.validation.ValidationIssue;
+import org.openflexo.pamela.validation.ValidationReport;
 import org.openflexo.test.OrderedRunner;
 import org.openflexo.test.TestOrder;
 
 /**
  * Tests the action New &gt; Element import ({@link CreateElementImport}) with the only technology of the core, FML, whose objects it
  * refuses (CORE-D-103): the choices it asks for in order, the refusal of FML objects and of the unit itself, and that a refused action
- * changes nothing. The import of an element and the rules on aliases are tested with OWL (TestCreateOWLElementImport, owl-ta-test).
+ * changes nothing, the refusal of ensureElementImport, and that an import of an object of an FML unit written by hand designates
+ * nothing and is reported by validation. The import of an element and the rules on aliases are tested with OWL (TestCreateOWLElementImport, owl-ta-test).
  * 
  * @author sylvain
  * 
@@ -167,6 +175,53 @@ public class TestCreateElementImport extends OpenflexoTestCase {
 		assertEquals(importCount, unit.getElementImports().size());
 		assertEquals(useCount, unit.getUseDeclarations().size());
 		assertEquals(namespaceCount, unit.getNamespaces().size());
+	}
+
+	@Test
+	@TestOrder(4)
+	public void testEnsureElementImportRefusesAnFMLObject() {
+		FMLCompilationUnit unit = importingResource.getCompilationUnit();
+		int importCount = unit.getElementImports().size();
+		try {
+			unit.ensureElementImport(shape, false);
+			fail("ensureElementImport accepted an FML object");
+		} catch (IllegalArgumentException expected) {
+			// CORE-D-103
+		}
+		assertEquals(importCount, unit.getElementImports().size());
+	}
+
+	/**
+	 * An import of an object of an FML unit written by hand (as {@code import FlexoConcept S from [Imported:"FLX-n"];} is parsed) designates
+	 * nothing, instead of the object that has that FlexoID once the unit is read again, and validation reports it (CORE-D-103)
+	 */
+	@Test
+	@TestOrder(5)
+	public void testImportOfAnObjectOfAnFMLUnitIsReported() throws Exception {
+		FMLCompilationUnit unit = importingResource.getCompilationUnit();
+		ElementImportDeclaration resourceImport = unit.ensureResourceImport(importedResource.getLoadedResourceData(), false);
+		ElementImportDeclaration declaration = unit.getFMLModelFactory().newElementImportDeclaration();
+		declaration.setResourceReference(new DataBinding<>(resourceImport.getAbbrev()));
+		declaration.setObjectReference(new DataBinding<>("\"" + shape.getLocalIdentifier() + "\""));
+		declaration.setAbbrev("ShapeConcept");
+		unit.addToElementImports(declaration);
+		try {
+			assertTrue(declaration.designatesAnObjectOfAnFMLUnit());
+			assertFalse(resourceImport.designatesAnObjectOfAnFMLUnit());
+			assertNull(declaration.getReferencedObject());
+			assertSame(importedResource.getLoadedResourceData(), resourceImport.getReferencedObject());
+
+			ValidationReport report = serviceManager.getVirtualModelLibrary().getFMLValidationModel().validate(unit);
+			List<Class<?>> rules = new ArrayList<>();
+			for (ValidationIssue<?, ?> issue : report.getAllIssues()) {
+				if (issue.getValidable() == declaration) {
+					rules.add(issue.getCause().getClass());
+				}
+			}
+			assertEquals(List.of(ElementImportDeclaration.FMLUnitObjectCannotBeImported.class), rules);
+		} finally {
+			unit.removeFromElementImports(declaration);
+		}
 	}
 
 }
