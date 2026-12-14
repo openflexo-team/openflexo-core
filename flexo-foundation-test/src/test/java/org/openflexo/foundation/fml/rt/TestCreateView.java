@@ -133,7 +133,6 @@ public class TestCreateView extends OpenflexoProjectAtRunTimeTestCase {
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyView");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new view");
 		action.setVirtualModel(newViewPoint);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());

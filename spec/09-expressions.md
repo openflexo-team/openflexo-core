@@ -403,7 +403,7 @@ public List<Task> fresh() {
 > unit is validated and, as any invalid binding (§9.8), it is an execution error at run time.
 
 The `with` clause supplies the parameters of the instantiation of a virtual model: `name` (mandatory; the name of
-the instance), and, where relevant, `virtualModelInstanceTitle`, `uri`, `rc` (the resource center),
+the instance, which is the name of its resource), and, where relevant, `uri`, `rc` (the resource center),
 `path` and `folder`.
 
 ```fml-script

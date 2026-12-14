@@ -825,6 +825,43 @@ application (an OWL individual imported from SKOS), which showed the import layo
 - the resource is loaded in the event thread when it is chosen;
 - only activated technologies are listed.
 
+### CORE-F-33 — `Instantiate` on a VirtualModel; a VirtualModel instance has a name, no title  ·  `IN PROGRESS`
+
+**GitHub:** [openflexo-team/openflexo-core#158](https://github.com/openflexo-team/openflexo-core/issues/158)
+
+**Problem.** A VirtualModel is instantiated only from `New > Virtual model instance` on a folder or a container instance, where the
+VirtualModel is then chosen again; nothing is offered on the VirtualModel itself. The creation wizard also asks for a title besides the
+name, though the name is what identifies the instance: the name of its resource, hence its file name in a file-system resource center.
+The title was a persisted attribute of `VirtualModelInstance`, the FML `virtualModelInstanceTitle` was kept `@Deprecated` (CORE-F-8,
+phase 5).
+
+**Decision (2026-12-14).**
+- The title goes away everywhere: the property `VirtualModelInstance.title` (metamodel and persistence), the action's
+  `newVirtualModelInstanceTitle`, the FML `virtualModelInstanceTitle` of `CreationSchemePathElement` and `AbstractAddVirtualModelInstance`
+  (no `.fml` used it), the wizards (FML-RT, controlled diagram), the inspector, the REST API. The window title of an instance is its name.
+- An `Instantiate` entry (key `instantiate`, default group of the contextual menu) on a top-level, non-abstract VirtualModel and on its
+  `FMLCompilationUnit`; neither on an abstract nor on a contained VirtualModel (its instances live in an instance of its container).
+  The VirtualModel is preset; the folder of the new instance is chosen in the wizard, by default the root folder of the instances of the
+  resource center of the VirtualModel.
+
+**Done.**
+- Core: `CreateBasicVirtualModelInstance` gets a second factory, `instantiateActionType`, over the same action and wizard;
+  `CreateFMLRTVirtualModelInstance` gets `getInvalidityReason()` (a localization key; `isValid()` and `doAction` rely on it), a settable
+  folder (`setFolder`, `isFolderToBeChosen()`), and loses the title (the name is no longer derived from a title).
+- Refused by every caller now, `doAction` included (before, only the wizard checked, and the rest ended in an exception or a clash): no
+  VirtualModel, an abstract VirtualModel, no folder, a folder in a jar
+  resource center (no default folder is proposed there), an empty name, a name already used in the folder or the container.
+- The entry's visibility reads the container on the resource, so a right-click loads nothing.
+- Labels (user's decision, 2026-12-14): `New > Virtual model instance` becomes `New > Instantiate virtual model`, the wizard is titled
+  "Instantiate virtual model" (key `instantiate_virtual_model`), and the name field is labelled "Resource name".
+- A contained VirtualModel can still be instantiated in a folder (city-mapping's scripts do it): only the `Instantiate` entry is hidden
+  on it.
+- An instance saved before still carries `title="..."`: PAMELA's permissive deserialization ignores it, and the next save drops it.
+- UI: the step `ChooseVirtualModel.fib` loses the title row and gains a folder row (`FIBRepositoryFolderSelector`), shown only for
+  `Instantiate`; the step's checks are those of the action. `CreateBasicVirtualModelInstanceInitializer` serves both factories.
+- Tests: `TestInstantiateVirtualModelAction` (flexo-foundation-test: visibility, preset VirtualModel and default folder, refused cases,
+  creation, duplicate name, loading of a legacy `title` attribute).
+
 ## Technical debt
 
 ### CORE-F-8 — Remove the XML serialization of VirtualModels and the deprecated FML API  ·  `DONE`
@@ -925,7 +962,7 @@ the old inspector model; list the alive ones (below) for a decision item by item
 | `TechnologySpecificActionDefiningReceiver` (receiver) | ~90 files, every TA | the receiver of TA edition actions (`in (x)`) |
 | `FlexoConceptInstance.getModelSlotInstance(...)` | ~60 files | access to the model slot instances of an instance |
 | `AbstractCreateResource.relativePath` | ~50 files | static relative path of a created resource (`dynamicRelativePath` exists) |
-| `CreationSchemePathElement.virtualModelInstanceTitle` | ~60 files | title of a created VirtualModel instance |
+| ~~`CreationSchemePathElement.virtualModelInstanceTitle`~~ | removed (CORE-F-33) | title of a created VirtualModel instance |
 | `VirtualModel` / `FMLCompilationUnit.getVirtualModelNamed`, `FMLCompilationUnit.getFlexoConcept(String)`, `getObject` | ~45 files | lookup by name or URI |
 | `VirtualModel.getCompilationUnitResource` | ~70 files | the resource of a VirtualModel |
 | `FlexoConcept.getFlexoBehaviour(String)` | ~40 files | behaviour lookup by name |

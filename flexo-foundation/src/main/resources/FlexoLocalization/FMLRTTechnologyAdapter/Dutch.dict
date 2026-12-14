@@ -2,11 +2,11 @@
 <html><a\ href\="">revalidate</a></html>=<html><a href\="">revalidate</a></html>
 <html><a\ href\="">show_errors_warnings</a></html>=<html><a href\="">show_errors_warnings</a></html>
 a_virtual_model_instance_with_that_name_already_exists=Er bestaat al een VirtualModel-instantie met die naam
+an_abstract_virtual_model_cannot_be_instantiated=Een abstract VirtualModel kan niet worden ge\u00efnstantieerd
 cannot_instantiate_enum=Een enumeratie kan niet worden ge\u00efnstantieerd
 choose_fml_controlled_diagram_virtual_model=Kies een door FML aangestuurd diagram-VirtualModel
 choose_virtual_model=Kies een VirtualModel
 configure_creation_scheme_to_use=Het te gebruiken CreationScheme configureren
-create_virtual_model_instance=VirtualModel-instantie maken
 declare_flexo_role_($object.simpleName)=De FlexoRole ($object.simpleName) declareren
 declare_model_slot_($object.simpleName)=Het ModelSlot ($object.simpleName) declareren
 define_new_concept_instance=Nieuwe conceptinstantie defini\u00ebren
@@ -14,13 +14,15 @@ delete_virtual_model_instance=delete_virtual_model_instance
 describe_flexo_concept_instance=FlexoConcept-instantie beschrijven
 discouraged_name_for_new_virtual_model_instance=Afgeraden naam voor de nieuwe VirtualModel-instantie
 errors/warnings=Fouten/waarschuwingen
+instantiate=Instanti\u00ebren
 instantiate_flexo_concept=FlexoConcept instanti\u00ebren
-instantiate_virtual_model=instantiate_virtual_model
+instantiate_virtual_model=VirtualModel instanti\u00ebren
 invalid_parameter=Ongeldige parameter
 new=Nieuw
 no_behaviour=Geen gedrag
+no_folder_selected_for_virtual_model_instance=Geen map gekozen voor de nieuwe VirtualModel-instantie
+no_virtual_model_instance_can_be_created_in_a_jar=In een jar kan geen VirtualModel-instantie worden gemaakt: kies een andere map
 no_virtual_model_instance_name_defined=Geen naam van de VirtualModel-instantie gedefinieerd
-no_virtual_model_instance_title_defined=Geen titel van de VirtualModel-instantie gedefinieerd
 no_virtual_model_type_selected=Geen VirtualModel-type geselecteerd
 open_virtual_model_instance=open_virtual_model_instance
 please_supply_a_valid_type_for_instance_beeing_created=Geef een geldig type op voor de instantie die wordt gemaakt

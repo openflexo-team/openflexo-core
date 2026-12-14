@@ -83,8 +83,6 @@ public interface AbstractAddVirtualModelInstance<FCI extends FlexoConceptInstanc
 
 	@PropertyIdentifier(type = DataBinding.class)
 	public static final String VIRTUAL_MODEL_INSTANCE_NAME_KEY = "virtualModelInstanceName";
-	@PropertyIdentifier(type = DataBinding.class)
-	public static final String VIRTUAL_MODEL_INSTANCE_TITLE_KEY = "virtualModelInstanceTitle";
 
 	@Getter(value = VIRTUAL_MODEL_INSTANCE_NAME_KEY)
 	@XMLAttribute
@@ -93,14 +91,6 @@ public interface AbstractAddVirtualModelInstance<FCI extends FlexoConceptInstanc
 
 	@Setter(VIRTUAL_MODEL_INSTANCE_NAME_KEY)
 	public void setVirtualModelInstanceName(DataBinding<String> virtualModelInstanceName);
-
-	@Getter(value = VIRTUAL_MODEL_INSTANCE_TITLE_KEY)
-	@XMLAttribute
-	@FMLAttribute(value = VIRTUAL_MODEL_INSTANCE_TITLE_KEY, required = false)
-	public DataBinding<String> getVirtualModelInstanceTitle();
-
-	@Setter(VIRTUAL_MODEL_INSTANCE_TITLE_KEY)
-	public void setVirtualModelInstanceTitle(DataBinding<String> virtualModelInstanceTitle);
 
 	public CompilationUnitResource getVirtualModelType();
 
@@ -119,7 +109,6 @@ public interface AbstractAddVirtualModelInstance<FCI extends FlexoConceptInstanc
 		static final Logger logger = Logger.getLogger(AbstractAddVirtualModelInstance.class.getPackage().getName());
 
 		private DataBinding<String> virtualModelInstanceName;
-		private DataBinding<String> virtualModelInstanceTitle;
 
 		@Override
 		public DataBinding<String> getVirtualModelInstanceName() {
@@ -139,26 +128,6 @@ public interface AbstractAddVirtualModelInstance<FCI extends FlexoConceptInstanc
 				aVirtualModelInstanceName.setBindingDefinitionType(DataBinding.BindingDefinitionType.GET);
 			}
 			this.virtualModelInstanceName = aVirtualModelInstanceName;
-		}
-
-		@Override
-		public DataBinding<String> getVirtualModelInstanceTitle() {
-			if (virtualModelInstanceTitle == null) {
-				virtualModelInstanceTitle = new DataBinding<>(this, String.class, DataBinding.BindingDefinitionType.GET);
-				virtualModelInstanceTitle.setBindingName("virtualModelInstanceTitle");
-			}
-			return virtualModelInstanceTitle;
-		}
-
-		@Override
-		public void setVirtualModelInstanceTitle(DataBinding<String> aVirtualModelInstanceTitle) {
-			if (aVirtualModelInstanceTitle != null) {
-				aVirtualModelInstanceTitle.setOwner(this);
-				aVirtualModelInstanceTitle.setBindingName("virtualModelInstanceTitle");
-				aVirtualModelInstanceTitle.setDeclaredType(String.class);
-				aVirtualModelInstanceTitle.setBindingDefinitionType(DataBinding.BindingDefinitionType.GET);
-			}
-			this.virtualModelInstanceTitle = aVirtualModelInstanceTitle;
 		}
 
 		@Override
@@ -237,7 +206,6 @@ public interface AbstractAddVirtualModelInstance<FCI extends FlexoConceptInstanc
 		@Override
 		public void revalidateBindings() {
 			super.revalidateBindings();
-			getVirtualModelInstanceTitle().rebuild();
 			getVirtualModelInstanceName().rebuild();
 		}
 	}

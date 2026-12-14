@@ -330,7 +330,6 @@ public class TestFlexoRoleCardinality extends OpenflexoProjectAtRunTimeTestCase 
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyView");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new view");
 		action.setVirtualModel(viewPoint);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());
@@ -360,7 +359,6 @@ public class TestFlexoRoleCardinality extends OpenflexoProjectAtRunTimeTestCase 
 
 		CreateBasicVirtualModelInstance createVMI = CreateBasicVirtualModelInstance.actionType.makeNewAction(newView, null, editor);
 		createVMI.setNewVirtualModelInstanceName("MyVirtualModelInstance");
-		createVMI.setNewVirtualModelInstanceTitle("Test creation of a new FMLRTVirtualModelInstance");
 		createVMI.setVirtualModel(virtualModel);
 		createVMI.doAction();
 		assertTrue(createVMI.hasActionExecutionSucceeded());

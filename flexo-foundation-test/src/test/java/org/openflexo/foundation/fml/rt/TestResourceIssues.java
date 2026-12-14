@@ -62,7 +62,6 @@ public class TestResourceIssues extends OpenflexoProjectAtRunTimeTestCase {
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("Original");
-		action.setNewVirtualModelInstanceTitle("Original");
 		action.setVirtualModel(virtualModel);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());

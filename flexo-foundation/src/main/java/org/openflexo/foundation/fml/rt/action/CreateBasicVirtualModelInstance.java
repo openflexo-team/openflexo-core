@@ -46,19 +46,30 @@ import org.openflexo.foundation.FlexoObject;
 import org.openflexo.foundation.FlexoObject.FlexoObjectImpl;
 import org.openflexo.foundation.action.FlexoActionFactory;
 import org.openflexo.foundation.action.TechnologySpecificFlexoAction;
+import org.openflexo.foundation.fml.FMLCompilationUnit;
+import org.openflexo.foundation.fml.VirtualModel;
 import org.openflexo.foundation.fml.rt.FMLRTTechnologyAdapter;
 import org.openflexo.foundation.fml.rt.FMLRTVirtualModelInstance;
+import org.openflexo.foundation.fml.rt.FMLRTVirtualModelInstanceRepository;
 import org.openflexo.foundation.fml.rt.VirtualModelInstance;
+import org.openflexo.foundation.resource.JarResourceCenter;
 import org.openflexo.foundation.resource.RepositoryFolder;
 
 /**
  * This action is called to create a regular {@link FMLRTVirtualModelInstance} either as top level in a repository folder, or as a contained
- * {@link FMLRTVirtualModelInstance} in a container {@link FMLRTVirtualModelInstance}
+ * {@link FMLRTVirtualModelInstance} in a container {@link FMLRTVirtualModelInstance}.<br>
+ * 
+ * It is offered by two factories:
+ * <ul>
+ * <li>{@link #actionType} ({@code New > Instantiate virtual model}), on a repository folder or on a container {@link VirtualModelInstance}: the
+ * {@link VirtualModel} is chosen in the wizard;</li>
+ * <li>{@link #instantiateActionType} ({@code Instantiate}), on a top-level, non-abstract {@link VirtualModel} or on its
+ * {@link FMLCompilationUnit}: the {@link VirtualModel} is the focused one, and the folder of the new instance is chosen in the wizard (by
+ * default the root folder of the instances of the resource center of the {@link VirtualModel}).</li>
+ * </ul>
+ * The new instance has no title: its name is the name of its resource (its file name in a file-system resource center).
  * 
  * @author sylvain
- *
- * @param <T>
- *            type of container (a repository folder or a container FMLRTVirtualModelInstance)
  */
 public class CreateBasicVirtualModelInstance extends CreateFMLRTVirtualModelInstance<CreateBasicVirtualModelInstance>
 		implements TechnologySpecificFlexoAction<FMLRTTechnologyAdapter> {
@@ -66,7 +77,7 @@ public class CreateBasicVirtualModelInstance extends CreateFMLRTVirtualModelInst
 	private static final Logger logger = Logger.getLogger(CreateBasicVirtualModelInstance.class.getPackage().getName());
 
 	public static FlexoActionFactory<CreateBasicVirtualModelInstance, FlexoObject, FlexoObject> actionType = new FlexoActionFactory<CreateBasicVirtualModelInstance, FlexoObject, FlexoObject>(
-			"virtual_model_instance", FlexoActionFactory.newMenu, FlexoActionFactory.defaultGroup, FlexoActionFactory.ADD_ACTION_TYPE) {
+			"instantiate_virtual_model", FlexoActionFactory.newMenu, FlexoActionFactory.defaultGroup, FlexoActionFactory.ADD_ACTION_TYPE) {
 
 		/**
 		 * Factory method
@@ -92,13 +103,97 @@ public class CreateBasicVirtualModelInstance extends CreateFMLRTVirtualModelInst
 
 	};
 
+	/**
+	 * Instantiate a {@link VirtualModel}: offered on a top-level, non-abstract {@link VirtualModel} or on its {@link FMLCompilationUnit}
+	 */
+	public static FlexoActionFactory<CreateBasicVirtualModelInstance, FlexoObject, FlexoObject> instantiateActionType = new FlexoActionFactory<CreateBasicVirtualModelInstance, FlexoObject, FlexoObject>(
+			"instantiate", FlexoActionFactory.defaultGroup, FlexoActionFactory.NORMAL_ACTION_TYPE) {
+
+		/**
+		 * Factory method
+		 */
+		@Override
+		public CreateBasicVirtualModelInstance makeNewAction(FlexoObject focusedObject, Vector<FlexoObject> globalSelection,
+				FlexoEditor editor) {
+			return new CreateBasicVirtualModelInstance(this, focusedObject, globalSelection, editor);
+		}
+
+		@Override
+		public boolean isVisibleForSelection(FlexoObject object, Vector<FlexoObject> globalSelection) {
+			return isInstantiable(getInstantiatedVirtualModel(object));
+		}
+
+		@Override
+		public boolean isEnabledForSelection(FlexoObject object, Vector<FlexoObject> globalSelection) {
+			return isVisibleForSelection(object, globalSelection);
+		}
+
+	};
+
 	static {
 		FlexoObjectImpl.addActionForClass(CreateBasicVirtualModelInstance.actionType, RepositoryFolder.class);
 		FlexoObjectImpl.addActionForClass(CreateBasicVirtualModelInstance.actionType, VirtualModelInstance.class);
+		FlexoObjectImpl.addActionForClass(CreateBasicVirtualModelInstance.instantiateActionType, VirtualModel.class);
+		FlexoObjectImpl.addActionForClass(CreateBasicVirtualModelInstance.instantiateActionType, FMLCompilationUnit.class);
+	}
+
+	/**
+	 * Return the {@link VirtualModel} that {@link #instantiateActionType} instantiates for this focused object: the object itself, or the
+	 * {@link VirtualModel} of a {@link FMLCompilationUnit}
+	 * 
+	 * @param object
+	 * @return
+	 */
+	public static VirtualModel getInstantiatedVirtualModel(FlexoObject object) {
+		if (object instanceof VirtualModel) {
+			return (VirtualModel) object;
+		}
+		if (object instanceof FMLCompilationUnit) {
+			return ((FMLCompilationUnit) object).getVirtualModel();
+		}
+		return null;
+	}
+
+	/**
+	 * Tell if a {@link VirtualModel} can be instantiated as a top-level {@link VirtualModelInstance}: it must be neither contained in
+	 * another {@link VirtualModel} (its instances live in an instance of its container) nor abstract.<br>
+	 * Cheap, as required on each right-click: the container is read on the resource, which loads nothing.
+	 * 
+	 * @param virtualModel
+	 * @return
+	 */
+	public static boolean isInstantiable(VirtualModel virtualModel) {
+		if (virtualModel == null || virtualModel.isAbstract()) {
+			return false;
+		}
+		if (virtualModel.getResource() != null) {
+			return virtualModel.getResource().getContainer() == null;
+		}
+		return virtualModel.getContainerVirtualModel() == null;
 	}
 
 	protected CreateBasicVirtualModelInstance(FlexoObject focusedObject, Vector<FlexoObject> globalSelection, FlexoEditor editor) {
-		super(actionType, focusedObject, globalSelection, editor);
+		this(actionType, focusedObject, globalSelection, editor);
+	}
+
+	private CreateBasicVirtualModelInstance(FlexoActionFactory<CreateBasicVirtualModelInstance, FlexoObject, FlexoObject> factory,
+			FlexoObject focusedObject, Vector<FlexoObject> globalSelection, FlexoEditor editor) {
+		super(factory, focusedObject, globalSelection, editor);
+		VirtualModel instantiated = getInstantiatedVirtualModel(focusedObject);
+		if (instantiated != null) {
+			setVirtualModel(instantiated);
+			if (instantiated.getResource() != null && instantiated.getResource().getResourceCenter() != null
+					&& instantiated.getServiceManager() != null) {
+				FMLRTTechnologyAdapter fmlRTTechnologyAdapter = instantiated.getServiceManager().getTechnologyAdapterService()
+						.getTechnologyAdapter(FMLRTTechnologyAdapter.class);
+				FMLRTVirtualModelInstanceRepository<?> repository = fmlRTTechnologyAdapter
+						.getVirtualModelInstanceRepository(instantiated.getResource().getResourceCenter());
+				// No default folder in a jar: nothing can be created there, the user chooses one
+				if (repository != null && !(instantiated.getResource().getResourceCenter() instanceof JarResourceCenter)) {
+					setFolder(repository.getRootFolder());
+				}
+			}
+		}
 	}
 
 	@Override

@@ -60,10 +60,10 @@ import org.openflexo.foundation.fml.rt.VirtualModelInstance;
 import org.openflexo.foundation.fml.rt.rm.FMLRTVirtualModelInstanceResource;
 import org.openflexo.foundation.fml.rt.rm.FMLRTVirtualModelInstanceResourceFactory;
 import org.openflexo.foundation.resource.FlexoResourceCenter;
+import org.openflexo.foundation.resource.JarResourceCenter;
 import org.openflexo.foundation.resource.RepositoryFolder;
 import org.openflexo.foundation.resource.SaveResourceException;
 import org.openflexo.pamela.exceptions.ModelDefinitionException;
-import org.openflexo.toolbox.JavaUtils;
 import org.openflexo.toolbox.StringUtils;
 
 /**
@@ -83,8 +83,8 @@ public abstract class CreateFMLRTVirtualModelInstance<A extends CreateFMLRTVirtu
 	private FMLRTVirtualModelInstance newVirtualModelInstance;
 
 	private String newVirtualModelInstanceName;
-	private String newVirtualModelInstanceTitle;
 	private VirtualModel virtualModel;
+	private RepositoryFolder<FMLRTVirtualModelInstanceResource, ?> targetFolder;
 	private CreationScheme creationScheme;
 	private CreationSchemeAction creationSchemeAction;
 
@@ -107,11 +107,10 @@ public abstract class CreateFMLRTVirtualModelInstance<A extends CreateFMLRTVirtu
 		}*/
 
 		// System.out.println("getNewVirtualModelInstanceName()=" + getNewVirtualModelInstanceName());
-		// System.out.println("getNewVirtualModelInstanceTitle()=" + getNewVirtualModelInstanceTitle());
-
-		if (StringUtils.isEmpty(getNewVirtualModelInstanceName())) {
+		String invalidityReason = getInvalidityReason();
+		if (invalidityReason != null) {
 			// An invalid parameter of the action, no longer a RuntimeException of the JDK (CORE-D-77)
-			throw new InvalidParametersException("virtual model instance name is undefined");
+			throw new InvalidParametersException(getLocales().localizedForKey(invalidityReason));
 		}
 
 		/*int index = 1;
@@ -187,22 +186,38 @@ public abstract class CreateFMLRTVirtualModelInstance<A extends CreateFMLRTVirtu
 
 	@Override
 	public boolean isValid() {
+		return getInvalidityReason() == null;
+	}
+
+	/**
+	 * Return the reason why this action cannot be performed with its current parameters, as a localization key, or null when it can.<br>
+	 * The name of the new instance is the name of its resource, hence the name of its file in a file-system resource center.
+	 * 
+	 * @return a localization key, or null
+	 */
+	public String getInvalidityReason() {
 		if (getVirtualModel() == null) {
-			return false;
+			return "no_virtual_model_type_selected";
+		}
+		if (getVirtualModel().isAbstract()) {
+			return "an_abstract_virtual_model_cannot_be_instantiated";
+		}
+		if (getContainerVirtualModelInstance() == null) {
+			if (getFolder() == null) {
+				return "no_folder_selected_for_virtual_model_instance";
+			}
+			FlexoResourceCenter<?> folderResourceCenter = getFolder().getResourceRepository().getResourceCenter();
+			if (folderResourceCenter instanceof JarResourceCenter) {
+				return "no_virtual_model_instance_can_be_created_in_a_jar";
+			}
 		}
 		if (StringUtils.isEmpty(getNewVirtualModelInstanceName())) {
-			return false;
+			return "no_virtual_model_instance_name_defined";
 		}
-
-		if (StringUtils.isEmpty(getNewVirtualModelInstanceTitle())) {
-			return false;
-		}
-
 		if (!isValidVirtualModelInstanceName(getNewVirtualModelInstanceName())) {
-			return false;
+			return "a_virtual_model_instance_with_that_name_already_exists";
 		}
-
-		return true;
+		return null;
 	}
 
 	public FMLRTVirtualModelInstance getNewVirtualModelInstance() {
@@ -248,38 +263,21 @@ public abstract class CreateFMLRTVirtualModelInstance<A extends CreateFMLRTVirtu
 		return true;
 	}
 
+	/**
+	 * Return the name of the new {@link VirtualModelInstance}: the name of its resource, hence the name of its file in a file-system
+	 * resource center
+	 * 
+	 * @return
+	 */
 	public String getNewVirtualModelInstanceName() {
-		if (StringUtils.isEmpty(newVirtualModelInstanceName) && StringUtils.isNotEmpty(newVirtualModelInstanceTitle)) {
-			return JavaUtils.getClassName(newVirtualModelInstanceTitle);
-		}
 		return newVirtualModelInstanceName;
 	}
 
 	public void setNewVirtualModelInstanceName(String newVirtualModelInstanceName) {
-		String oldVirtualModelInstanceTitle = getNewVirtualModelInstanceTitle();
-		String oldVirtualModelInstanceName = getNewVirtualModelInstanceName();
+		String oldVirtualModelInstanceName = this.newVirtualModelInstanceName;
 		this.newVirtualModelInstanceName = newVirtualModelInstanceName;
 		getPropertyChangeSupport().firePropertyChange("newVirtualModelInstanceName", oldVirtualModelInstanceName,
-				getNewVirtualModelInstanceName());
-		getPropertyChangeSupport().firePropertyChange("newVirtualModelInstanceTitle", oldVirtualModelInstanceTitle,
-				getNewVirtualModelInstanceTitle());
-	}
-
-	public String getNewVirtualModelInstanceTitle() {
-		if (newVirtualModelInstanceTitle == null) {
-			return getNewVirtualModelInstanceName();
-		}
-		return newVirtualModelInstanceTitle;
-	}
-
-	public void setNewVirtualModelInstanceTitle(String newVirtualModelInstanceTitle) {
-		String oldVirtualModelInstanceTitle = getNewVirtualModelInstanceTitle();
-		String oldVirtualModelInstanceName = getNewVirtualModelInstanceName();
-		this.newVirtualModelInstanceTitle = newVirtualModelInstanceTitle;
-		getPropertyChangeSupport().firePropertyChange("newVirtualModelInstanceTitle", oldVirtualModelInstanceTitle,
-				getNewVirtualModelInstanceTitle());
-		getPropertyChangeSupport().firePropertyChange("newVirtualModelInstanceName", oldVirtualModelInstanceName,
-				getNewVirtualModelInstanceName());
+				newVirtualModelInstanceName);
 	}
 
 	public CreationScheme getCreationScheme() {
@@ -368,7 +366,8 @@ public abstract class CreateFMLRTVirtualModelInstance<A extends CreateFMLRTVirtu
 	}
 
 	/**
-	 * Return the folder in which the new {@link VirtualModelInstance} is to be created
+	 * Return the folder in which the new top-level {@link VirtualModelInstance} is to be created: the focused folder if the action was
+	 * called on a folder, otherwise the folder set with {@link #setFolder(RepositoryFolder)}
 	 * 
 	 * @return
 	 */
@@ -376,7 +375,31 @@ public abstract class CreateFMLRTVirtualModelInstance<A extends CreateFMLRTVirtu
 		if (getFocusedObject() instanceof RepositoryFolder) {
 			return (RepositoryFolder<FMLRTVirtualModelInstanceResource, I>) getFocusedObject();
 		}
-		return null;
+		return (RepositoryFolder<FMLRTVirtualModelInstanceResource, I>) targetFolder;
+	}
+
+	/**
+	 * Tell if the folder of the new instance is to be chosen: this action was called neither on a folder nor on a container instance (for
+	 * instance on the {@link VirtualModel} to instantiate)
+	 * 
+	 * @return
+	 */
+	public boolean isFolderToBeChosen() {
+		return getContainerVirtualModelInstance() == null && !(getFocusedObject() instanceof RepositoryFolder);
+	}
+
+	/**
+	 * Set the folder in which the new top-level {@link VirtualModelInstance} is to be created, when the action is not called on a folder
+	 * (for instance when it is called on the {@link VirtualModel} to instantiate)
+	 * 
+	 * @param folder
+	 */
+	public void setFolder(RepositoryFolder<FMLRTVirtualModelInstanceResource, ?> folder) {
+		if (folder != targetFolder) {
+			RepositoryFolder<FMLRTVirtualModelInstanceResource, ?> oldValue = targetFolder;
+			targetFolder = folder;
+			getPropertyChangeSupport().firePropertyChange("folder", oldValue, folder);
+		}
 	}
 
 	/*public boolean isVisible(VirtualModel virtualModel) {
@@ -459,18 +482,12 @@ public abstract class CreateFMLRTVirtualModelInstance<A extends CreateFMLRTVirtu
 						getVirtualModel().getResource(), getFolder(), true);
 			}
 
-			if (returned != null) {
-				returned.getLoadedResourceData().setTitle(getNewVirtualModelInstanceTitle());
-			}
-
 			return returned;
 		} catch (ModelDefinitionException e) {
 			e.printStackTrace();
 			return null;
 		}
 
-		// return FMLRTVirtualModelInstanceImpl.newVirtualModelInstance(getNewVirtualModelInstanceName(), getNewVirtualModelInstanceTitle(),
-		// getVirtualModel(), getFocusedObject());
 	}
 
 	public boolean isVisible(VirtualModel virtualModel) {

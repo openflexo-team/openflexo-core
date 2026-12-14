@@ -122,7 +122,6 @@ public class TestCreateVirtualModelInstanceFromExistingViewPoint extends Openfle
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyView");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new view");
 		action.setVirtualModel(viewPoint);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());
@@ -153,7 +152,6 @@ public class TestCreateVirtualModelInstanceFromExistingViewPoint extends Openfle
 
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType.makeNewAction(newView, null, editor);
 		action.setNewVirtualModelInstanceName("MyVirtualModelInstance");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new FMLRTVirtualModelInstance");
 		action.setVirtualModel(virtualModel);
 		action.doAction();
 		System.out.println(action.getThrownException());

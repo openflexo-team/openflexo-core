@@ -137,8 +137,6 @@ public interface VirtualModelInstance<VMI extends VirtualModelInstance<VMI, TA>,
 
 	@PropertyIdentifier(type = String.class)
 	public static final String NAME_KEY = "name";
-	@PropertyIdentifier(type = String.class)
-	public static final String TITLE_KEY = "title";
 	@PropertyIdentifier(type = FlexoVersion.class)
 	public static final String VERSION_KEY = "version";
 	@PropertyIdentifier(type = FlexoVersion.class)
@@ -169,13 +167,6 @@ public interface VirtualModelInstance<VMI extends VirtualModelInstance<VMI, TA>,
 	 * @param anURI
 	 */
 	public void setURI(String anURI);
-
-	@Getter(value = TITLE_KEY)
-	@XMLAttribute
-	public String getTitle();
-
-	@Setter(TITLE_KEY)
-	public void setTitle(String title);
 
 	@Getter(value = VERSION_KEY, isStringConvertable = true)
 	@XMLAttribute
@@ -427,7 +418,6 @@ public interface VirtualModelInstance<VMI extends VirtualModelInstance<VMI, TA>,
 		private static final Logger logger = Logger.getLogger(FMLRTVirtualModelInstance.class.getPackage().getName());
 
 		private FMLRTVirtualModelInstanceResource resource;
-		private String title;
 
 		/**
 		 * This map stores the concept instances as they are declared relatively to their final type (the unique FlexoConcept whose
@@ -959,21 +949,6 @@ public interface VirtualModelInstance<VMI extends VirtualModelInstance<VMI, TA>,
 				} catch (CannotRenameException e) {
 					e.printStackTrace();
 				}
-			}
-		}
-
-		@Override
-		public String getTitle() {
-			return title;
-		}
-
-		@Override
-		public void setTitle(String title) {
-			String oldTitle = this.title;
-			if (requireChange(oldTitle, title)) {
-				this.title = title;
-				setChanged();
-				notifyObservers(new VEDataModification("title", oldTitle, title));
 			}
 		}
 

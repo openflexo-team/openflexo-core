@@ -159,7 +159,6 @@ public class TestMatchFlexoConceptInstances extends OpenflexoProjectAtRunTimeTes
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyView");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new view");
 		action.setVirtualModel(rootVirtualModel);
 		action.setCreationScheme(rootVirtualModel.getCreationSchemes().get(0));
 

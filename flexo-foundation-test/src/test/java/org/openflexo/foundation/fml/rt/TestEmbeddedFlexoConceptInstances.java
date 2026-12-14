@@ -132,7 +132,6 @@ public class TestEmbeddedFlexoConceptInstances extends OpenflexoProjectAtRunTime
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyView");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new view");
 		action.setVirtualModel(rootVM);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());
@@ -148,7 +147,6 @@ public class TestEmbeddedFlexoConceptInstances extends OpenflexoProjectAtRunTime
 	public void testCreateVirtualModelInstance() {
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType.makeNewAction(newView, null, editor);
 		action.setNewVirtualModelInstanceName("MyVMI1");
-		action.setNewVirtualModelInstanceTitle("MyVMI1");
 		action.setVirtualModel(vm1);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());
@@ -266,7 +264,6 @@ public class TestEmbeddedFlexoConceptInstances extends OpenflexoProjectAtRunTime
 	public void testCreateAndPopulateVMI2() throws SaveResourceException {
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType.makeNewAction(newView, null, editor);
 		action.setNewVirtualModelInstanceName("MyVMI2");
-		action.setNewVirtualModelInstanceTitle("MyVMI2");
 		action.setVirtualModel(vm1);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());

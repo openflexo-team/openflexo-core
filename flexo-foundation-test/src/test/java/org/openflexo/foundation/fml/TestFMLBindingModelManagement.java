@@ -1559,7 +1559,6 @@ public class TestFMLBindingModelManagement extends OpenflexoProjectAtRunTimeTest
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyView");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new view");
 		action.setVirtualModel(viewPoint);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());
@@ -1583,7 +1582,6 @@ public class TestFMLBindingModelManagement extends OpenflexoProjectAtRunTimeTest
 
 		CreateBasicVirtualModelInstance createVMI1 = CreateBasicVirtualModelInstance.actionType.makeNewAction(newView, null, editor);
 		createVMI1.setNewVirtualModelInstanceName("MyVirtualModelInstance1");
-		createVMI1.setNewVirtualModelInstanceTitle("Test creation of a new FMLRTVirtualModelInstance 1");
 		createVMI1.setVirtualModel(virtualModel1);
 		createVMI1.doAction();
 		assertTrue(createVMI1.hasActionExecutionSucceeded());
@@ -1602,7 +1600,6 @@ public class TestFMLBindingModelManagement extends OpenflexoProjectAtRunTimeTest
 
 		CreateBasicVirtualModelInstance createVMI2 = CreateBasicVirtualModelInstance.actionType.makeNewAction(newView, null, editor);
 		createVMI2.setNewVirtualModelInstanceName("MyVirtualModelInstance2");
-		createVMI2.setNewVirtualModelInstanceTitle("Test creation of a new FMLRTVirtualModelInstance 2");
 		createVMI2.setVirtualModel(virtualModel2);
 		createVMI2.doAction();
 		assertTrue(createVMI2.hasActionExecutionSucceeded());
@@ -1621,7 +1618,6 @@ public class TestFMLBindingModelManagement extends OpenflexoProjectAtRunTimeTest
 
 		CreateBasicVirtualModelInstance createVMI3 = CreateBasicVirtualModelInstance.actionType.makeNewAction(newView, null, editor);
 		createVMI3.setNewVirtualModelInstanceName("MyVirtualModelInstance3");
-		createVMI3.setNewVirtualModelInstanceTitle("Test creation of a new FMLRTVirtualModelInstance 3");
 		createVMI3.setVirtualModel(virtualModel3);
 
 		createVMI3.doAction();

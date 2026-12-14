@@ -124,7 +124,6 @@ public class TestSuperCall2 extends OpenflexoProjectAtRunTimeTestCase {
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(project.getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyVMI");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new VMI");
 		action.setVirtualModel(virtualModel);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());

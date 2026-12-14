@@ -2,11 +2,11 @@
 <html><a\ href\="">revalidate</a></html>=<html><a href\="">revalidate</a></html>
 <html><a\ href\="">show_errors_warnings</a></html>=<html><a href\="">show errors warnings</a></html>
 a_virtual_model_instance_with_that_name_already_exists=A virtual model instance with that name already exists
+an_abstract_virtual_model_cannot_be_instantiated=An abstract virtual model cannot be instantiated
 cannot_instantiate_enum=Cannot instantiate enum
 choose_fml_controlled_diagram_virtual_model=Choose fml controlled diagram virtual model
 choose_virtual_model=Choose virtual model
 configure_creation_scheme_to_use=Configure creation scheme to use
-create_virtual_model_instance=Create virtual model instance
 declare_flexo_role_($object.simpleName)=Declare flexo role ($object.simpleName)
 declare_model_slot_($object.simpleName)=Declare model slot ($object.simpleName)
 define_new_concept_instance=Define new concept instance
@@ -14,13 +14,15 @@ delete_virtual_model_instance=Delete virtual model instance
 describe_flexo_concept_instance=Describe flexo concept instance
 discouraged_name_for_new_virtual_model_instance=Discouraged name for new virtual model instance
 errors/warnings=Errors/warnings
+instantiate=Instantiate
 instantiate_flexo_concept=Instantiate flexo concept
 instantiate_virtual_model=Instantiate virtual model
 invalid_parameter=Invalid parameter
 new=New
 no_behaviour=No behaviour
+no_folder_selected_for_virtual_model_instance=No folder selected for the new virtual model instance
+no_virtual_model_instance_can_be_created_in_a_jar=No virtual model instance can be created in a jar: choose another folder
 no_virtual_model_instance_name_defined=No virtual model instance name defined
-no_virtual_model_instance_title_defined=No virtual model instance title defined
 no_virtual_model_type_selected=No virtual model type selected
 open_virtual_model_instance=Open virtual model instance
 please_supply_a_valid_type_for_instance_beeing_created=Please supply a valid type for instance beeing created

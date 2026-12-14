@@ -130,7 +130,6 @@ public class TestReloadedResourceReferences extends OpenflexoProjectAtRunTimeTes
 	private static FMLRTVirtualModelInstance createVMI(RepositoryFolder<?, ?> folder, String name, VirtualModel vm, Object argument) {
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType.makeNewAction(folder, null, editor);
 		action.setNewVirtualModelInstanceName(name);
-		action.setNewVirtualModelInstanceTitle(name);
 		action.setVirtualModel(vm);
 		CreationScheme cs = vm.getCreationSchemes().get(0);
 		action.setCreationScheme(cs);

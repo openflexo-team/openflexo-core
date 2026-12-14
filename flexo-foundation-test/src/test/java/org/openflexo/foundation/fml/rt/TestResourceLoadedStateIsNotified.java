@@ -106,7 +106,6 @@ public class TestResourceLoadedStateIsNotified extends OpenflexoProjectAtRunTime
 		try {
 			CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType.makeNewAction(folder, null, editor);
 			action.setNewVirtualModelInstanceName("MyInstance");
-			action.setNewVirtualModelInstanceTitle("MyInstance");
 			action.setVirtualModel(virtualModel);
 			action.doAction();
 			assertTrue(action.hasActionExecutionSucceeded());

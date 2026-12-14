@@ -114,9 +114,6 @@ public interface CreationSchemePathElement<CS extends AbstractCreationScheme>
 
 	@PropertyIdentifier(type = DataBinding.class)
 	public static final String VIRTUAL_MODEL_INSTANCE_NAME_KEY = "name";
-	@Deprecated /* Will disappear */
-	@PropertyIdentifier(type = DataBinding.class)
-	public static final String VIRTUAL_MODEL_INSTANCE_TITLE_KEY = "virtualModelInstanceTitle";
 	// @PropertyIdentifier(type = DataBinding.class)
 	// public static final String CONTAINER_KEY = "container";
 	@PropertyIdentifier(type = DataBinding.class)
@@ -134,15 +131,6 @@ public interface CreationSchemePathElement<CS extends AbstractCreationScheme>
 
 	@Setter(VIRTUAL_MODEL_INSTANCE_NAME_KEY)
 	public void setVirtualModelInstanceName(DataBinding<String> virtualModelInstanceName);
-
-	@Deprecated /* Will disappear */
-	@Getter(value = VIRTUAL_MODEL_INSTANCE_TITLE_KEY)
-	@FMLAttribute(value = VIRTUAL_MODEL_INSTANCE_TITLE_KEY, required = false)
-	public DataBinding<String> getVirtualModelInstanceTitle();
-
-	@Deprecated /* Will disappear */
-	@Setter(VIRTUAL_MODEL_INSTANCE_TITLE_KEY)
-	public void setVirtualModelInstanceTitle(DataBinding<String> virtualModelInstanceTitle);
 
 	@Getter(value = RESOURCE_URI_KEY)
 	@FMLAttribute(value = RESOURCE_URI_KEY, required = false)
@@ -1004,7 +992,6 @@ public interface CreationSchemePathElement<CS extends AbstractCreationScheme>
 			getResourceCenter().rebuild();
 			getRepositoryFolder().rebuild();
 			getVirtualModelInstanceName().rebuild();
-			getVirtualModelInstanceTitle().rebuild();
 			getResourceURI().rebuild();
 		}
 

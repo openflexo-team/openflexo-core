@@ -121,7 +121,6 @@ public class TestLoadProject extends OpenflexoProjectAtRunTimeTestCase {
 		CreateBasicVirtualModelInstance action = CreateBasicVirtualModelInstance.actionType
 				.makeNewAction(editor.getProject().getVirtualModelInstanceRepository().getRootFolder(), null, editor);
 		action.setNewVirtualModelInstanceName("MyVMI");
-		action.setNewVirtualModelInstanceTitle("Test creation of a new VMI");
 		action.setVirtualModel(virtualModel);
 		action.doAction();
 		assertTrue(action.hasActionExecutionSucceeded());
