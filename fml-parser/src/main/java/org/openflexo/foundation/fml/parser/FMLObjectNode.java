@@ -38,6 +38,8 @@
 
 package org.openflexo.foundation.fml.parser;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Logger;
 
 import org.openflexo.foundation.FlexoObject;
@@ -165,8 +167,44 @@ public abstract class FMLObjectNode<N extends Node, T extends FMLPrettyPrintable
 	}
 
 	/**
+	 * The objects whose text, in the last parsed FML, holds the supplied position: this object first, then each nested one down to the
+	 * most precise (what {@link #getFMLObjectAtLocation(int, int)} returns is the last). Empty when the position is outside this object or
+	 * when it was not parsed.
+	 *
+	 * @param row
+	 *            row, numbered from 1
+	 * @param col
+	 *            column, numbered from 0
+	 */
+	public List<FMLPrettyPrintable> getFMLObjectsAtLocation(int row, int col) {
+		List<FMLPrettyPrintable> returned = new ArrayList<>();
+		if (getLastParsedFragment() == null) {
+			return returned;
+		}
+		collectFMLObjectsAtPosition(getRawSource().new RawSourcePosition(row, col), returned);
+		return returned;
+	}
+
+	private void collectFMLObjectsAtPosition(RawSourcePosition position, List<FMLPrettyPrintable> path) {
+		if (getLastParsedFragment() == null || !position.isInside(getLastParsedFragment())) {
+			return;
+		}
+		path.add(getModelObject());
+		for (P2PPNode<?, ?> p2ppNode : getChildren()) {
+			if (p2ppNode instanceof FMLObjectNode) {
+				FMLObjectNode<?, ?, ?> child = (FMLObjectNode<?, ?, ?>) p2ppNode;
+				int size = path.size();
+				child.collectFMLObjectsAtPosition(position, path);
+				if (path.size() > size) {
+					return;
+				}
+			}
+		}
+	}
+
+	/**
 	 * Internally used to lookup objects
-	 * 
+	 *
 	 * @param <T2>
 	 * @param position
 	 * @param objectClass
