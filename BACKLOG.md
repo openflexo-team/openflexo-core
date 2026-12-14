@@ -825,7 +825,7 @@ application (an OWL individual imported from SKOS), which showed the import layo
 - the resource is loaded in the event thread when it is chosen;
 - only activated technologies are listed.
 
-### CORE-F-33 — `Instantiate` on a VirtualModel; a VirtualModel instance has a name, no title  ·  `IN PROGRESS`
+### CORE-F-33 — `Instantiate` on a VirtualModel; a VirtualModel instance has a name, no title  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#158](https://github.com/openflexo-team/openflexo-core/issues/158)
 
@@ -861,6 +861,12 @@ phase 5).
   `Instantiate`; the step's checks are those of the action. `CreateBasicVirtualModelInstanceInitializer` serves both factories.
 - Tests: `TestInstantiateVirtualModelAction` (flexo-foundation-test: visibility, preset VirtualModel and default folder, refused cases,
   creation, duplicate name, loading of a legacy `title` attribute).
+
+**Resolution (2026-12-14).** Done in openflexo-core (48e3fac1f), openflexo-ui (bea6f80), openflexo-diagram (dff2c63),
+openflexo-server (19fffcb) and the callers of 12 other repositories; checked in the running application. Left, accepted:
+- a contained VirtualModel can still be instantiated directly in a folder (FML scripts do it); only the `Instantiate` entry is hidden;
+- the description typed in the FME PowerPoint free model wizard, formerly stored as the title, is no longer kept;
+- the FME sample-data wizards keep their own label for the name of the instance.
 
 ## Technical debt
 
