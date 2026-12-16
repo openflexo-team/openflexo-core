@@ -11,3 +11,17 @@ dependencies {
   testImplementation project(':flexo-test-resources')
   
 }
+
+// Standalone launcher, for an editor that starts the server itself (CORE-F-34):
+//   gradle :openflexo-core:fml-lsp:installDist   (from openflexo-dev)
+//   then build/install/fml-lsp/bin/fml-lsp [--stdio | --port <n>]
+apply plugin: 'application'
+application {
+    mainClass = "org.openflexo.foundation.lsp.FMLLanguageServerLauncher"
+    applicationName = "fml-lsp"
+}
+// A helper process of an editor: no window, a small heap (the defaults of the build plugin are those of the GUI applications)
+jpackage {
+    console = true
+    jvmOptions = ['-Xmx512m', '-Djava.awt.headless=true']
+}

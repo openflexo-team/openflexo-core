@@ -113,11 +113,10 @@ public class FMLTextDocumentService implements TextDocumentService{
     }
     
     /**
-     * Not implemented yet
+     * Handles saving a document. Nothing to do: with full synchronization, the content is already known from {@code didChange}.
      */
     @Override
     public void didSave(DidSaveTextDocumentParams params) {
-        throw new UnsupportedOperationException("Unimplemented method 'didSave'");
     }
     
 }

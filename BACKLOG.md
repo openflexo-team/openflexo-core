@@ -1914,3 +1914,29 @@ diamond inheritance in PAMELA).
 **Left.** `.fml` that are not resources of a resource center (parsing and pretty-print inputs: `FMLParsingExamples`,
 `TestFMLPrettyPrint*`) keep the legacy notation on purpose, they exercise it; the `.inspector` and `.fmlscript` that use `parameters.`
 are not rewritten.
+
+## FML language server
+
+### CORE-F-34 — A launcher for the FML language server, over stdio or a socket  ·  `DONE`
+
+**Problem (2026-12-14).** The language server of `fml-lsp` can only run inside a service manager: `LSPService` is a `FlexoService` found by
+`ServiceLoader`, which opens a socket on port 5007 (fixed), accepts one client once, and is started by no application. There is no `main` and
+no stdio mode, which is how VS Code, IntelliJ (LSP4IJ), Eclipse (LSP4E), Neovim or Emacs launch a language server. Testing the server
+therefore needs code written for the occasion.
+
+**Goal.** A launcher that an editor can start with a command line:
+- stdio by default (the standard of LSP clients); `--port <n>` to listen on a socket instead (for a client that connects to a running server);
+- an installable distribution (`installDist`), giving a script `bin/fml-lsp`;
+- nothing written on the standard output in stdio mode except the protocol;
+- the process ends on `exit` (with code 0 after `shutdown`, 1 otherwise); `LSPService` must not end its JVM (`CORE-D-104`).
+
+**Out of scope.** What the server provides (completion, hover, rename by text, no parser, no diagnostics) is unchanged; completion is
+`UI-F-5`. `LSPService` keeps its fixed port and its single client.
+
+**Resolution (2026-12-15).** `FMLLanguageServerLauncher` (`fml-lsp`), installed by `installDist` as `build/install/fml-lsp/bin/fml-lsp`
+(from `openflexo-dev`: `gradle :openflexo-core:fml-lsp:installDist`). Without argument it speaks over stdio; the standard output is kept for
+the protocol and anything else printed there goes to the standard error. `--port <n>` listens on the loopback interface and serves one
+client. The process ends on `exit` with the protocol's code, or with 1 when the client closes the connection. Checked with a JSON-RPC client
+over stdio and over a socket, and with Emacs 29 (eglot, configured with the command). Left: no editor extension is provided (VS Code would
+need one); the distribution carries the whole runtime classpath of `fml-lsp` (about 40 MB), although the server only needs lsp4j and
+`FMLKeywords` today.

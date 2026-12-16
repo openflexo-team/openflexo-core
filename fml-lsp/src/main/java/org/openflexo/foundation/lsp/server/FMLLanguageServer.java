@@ -1,6 +1,7 @@
 package org.openflexo.foundation.lsp.server;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.function.IntConsumer;
 
 import org.eclipse.lsp4j.CompletionOptions;
 import org.eclipse.lsp4j.InitializeParams;
@@ -27,9 +28,25 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
     private TextDocumentService textDocumentService;
     private WorkspaceService workspaceService;
     private LanguageClient client;
-    private int errorCode = 1;
+    private final IntConsumer exitHandler;
+    private volatile boolean shutdownRequested = false;
 
+    /**
+     * Builds a server whose {@code exit} only ends the session: it does not end the JVM, which may host other services (the
+     * {@link org.openflexo.foundation.lsp.LSPService} case).
+     */
     public FMLLanguageServer() {
+        this(exitCode -> {
+        });
+    }
+
+    /**
+     * @param exitHandler
+     *            called on {@code exit} with the exit code required by the protocol: 0 when {@code shutdown} was received before, 1
+     *            otherwise. A standalone server passes {@code System::exit}; a server embedded in a larger process closes its connection.
+     */
+    public FMLLanguageServer(IntConsumer exitHandler) {
+        this.exitHandler = exitHandler;
         this.textDocumentService = new FMLTextDocumentService();
         this.workspaceService = new FMLWorkspaceService();
     }
@@ -65,17 +82,27 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
     }
 
     /**
-     * Handles server shutdown.
+     * Handles the {@code shutdown} request. The protocol requires a response (a null result), after which the client sends {@code exit}.
      */
     @Override
     public CompletableFuture<Object> shutdown() {
-        errorCode = 0;
-        return null;
+        shutdownRequested = true;
+        return CompletableFuture.completedFuture(null);
     }
 
+    /**
+     * Handles the {@code exit} notification: hands the exit code to the exit handler given at construction.
+     */
     @Override
     public void exit() {
-        System.exit(errorCode);
+        exitHandler.accept(shutdownRequested ? 0 : 1);
+    }
+
+    /**
+     * @return true when the client has sent {@code shutdown}
+     */
+    public boolean isShutdownRequested() {
+        return shutdownRequested;
     }
 
 
