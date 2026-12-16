@@ -14,6 +14,7 @@ import org.eclipse.lsp4j.jsonrpc.Launcher;
 import org.eclipse.lsp4j.launch.LSPLauncher;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.openflexo.foundation.lsp.server.FMLLanguageServer;
+import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 
 /**
  * Command-line launcher of the FML language server, for an editor that starts the server itself (VS Code, IntelliJ with LSP4IJ, Eclipse
@@ -79,7 +80,7 @@ public class FMLLanguageServerLauncher {
 	}
 
 	private static void run(InputStream in, OutputStream out) throws InterruptedException, IOException {
-		FMLLanguageServer server = new FMLLanguageServer(System::exit);
+		FMLLanguageServer server = new FMLLanguageServer(System::exit, new FMLWorkspace());
 		Launcher<LanguageClient> launcher = LSPLauncher.createServerLauncher(server, in, out);
 		server.connect(launcher.getRemoteProxy());
 		try {

@@ -2,10 +2,10 @@ package org.openflexo.foundation.lsp.server;
 
 
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 
 import org.eclipse.lsp4j.CompletionItem;
@@ -23,6 +23,7 @@ import org.eclipse.lsp4j.jsonrpc.messages.Either;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.eclipse.lsp4j.services.TextDocumentService;
 import org.openflexo.foundation.lsp.server.providers.CompletionProvider;
+import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 import org.openflexo.foundation.lsp.server.providers.HoverProvider;
 import org.openflexo.foundation.lsp.server.providers.RenameProvider;
 
@@ -43,15 +44,23 @@ public class FMLTextDocumentService implements TextDocumentService{
     private LanguageClient client;
     
     // In-memory storage of currently open documents, keyed by their URI
-    private Map<String, String> documents = new HashMap<>();
+    // (written by the notification thread of lsp4j, read by the providers: a concurrent map)
+    private Map<String, String> documents = new ConcurrentHashMap<>();
     														
     private CompletionProvider completionProvider = new CompletionProvider();
     private HoverProvider hoverProvider = new HoverProvider();
     private RenameProvider renameProvider = new RenameProvider();
     
     																		
+    // The view of the FML resources that analyses the documents; null when the server does not analyse FML
+    private final FMLWorkspace workspace;
+
     public FMLTextDocumentService(){
-        
+        this(null);
+    }
+
+    public FMLTextDocumentService(FMLWorkspace workspace){
+        this.workspace = workspace;
     }
     
     /**
@@ -87,7 +96,9 @@ public class FMLTextDocumentService implements TextDocumentService{
     	String uri = params.getTextDocument().getUri();
         String text = params.getTextDocument().getText();
         documents.put(uri, text);
-
+        if (workspace != null) {
+            workspace.documentOpened(uri, text);
+        }
     }
     
     /**
@@ -98,10 +109,9 @@ public class FMLTextDocumentService implements TextDocumentService{
     	String uri = params.getTextDocument().getUri();
         String newText = params.getContentChanges().get(0).getText();
         documents.put(uri, newText);
-        
-        //TODO Besoin du parser à cet endroit là
-        //c'est ici que l'on reçoit le document mis à jour
-
+        if (workspace != null) {
+            workspace.documentChanged(uri, newText);
+        }
     }
     
     /**
@@ -110,6 +120,9 @@ public class FMLTextDocumentService implements TextDocumentService{
     @Override
     public void didClose(DidCloseTextDocumentParams params) {
     	documents.remove(params.getTextDocument().getUri());
+        if (workspace != null) {
+            workspace.documentClosed(params.getTextDocument().getUri());
+        }
     }
     
     /**

@@ -1,5 +1,6 @@
 <html><a\ href\="https\://bugs.openflexo.com">https\://bugs.openflexo.com</a></html>=<html><a href\="https\://bugs.openflexo.com">https\://bugs.openflexo.com</a></html>
 <html><a\ href\="https\://bugs.openflexo.org">https\://bugs.openflexo.org</a></html>=<html><a href\="https\://bugs.openflexo.org">https\://bugs.openflexo.org</a></html>
+<html><a\ href\="https\://github.com/settings/tokens/new?scopes\=public_repo&description\=OpenFlexo+Bug+Report">https\://github.com/settings/tokens/new?scopes\=public_repo&description\=OpenFlexo+Bug+Report</a></html>=<html><a href\="https\://github.com/settings/tokens/new?scopes\=public repo&description\=OpenFlexo+Bug+Report">https\://github.com/settings/tokens/new?scopes\=public repo&description\=OpenFlexo+Bug+Report</a></html>
 <html>You\ need\ a\ valid\ login/password\ to\ submit\ issues\ in\ OpenFlexo.\ If\ you\ are\ not\ registered\ yet,\ please\ freely\ register\ at\:</html>=<html>You need a valid login/password to submit issues in OpenFlexo. If you are not registered yet, please freely register at\:</html>
 <html>build_a_new_concept_representing_an_individual</html>=<html>een nieuw concept bouwen dat een individu voorstelt</html>
 <html>build_a_new_concept_without_connection_to_any_data_source</html>=<html>een nieuw concept bouwen zonder verband met een gegevensbron</html>
@@ -32,6 +33,7 @@ French=Frans
 GET_PROPERTY=Leeseigenschap
 GET_SET_PROPERTY=Lees-/schrijfeigenschap
 GINA_FIB_editor=GINA_FIB_editor
+GitHub\ Token=GitHub Token
 INTEGER=INTEGER
 Integer=Integer
 LOCALIZED_TEXT_FIELD=Gelokaliseerd tekstveld
@@ -192,6 +194,7 @@ hide_control_panel=Vertoon het configuratiescherm niet
 hide_palette=Vertoon het palet niet
 ignored_patterns=Ignored patterns
 import=Importeren
+import_docx_file=Import docx file
 import_project=Importeer project
 index=Index
 information=Informatie
@@ -337,6 +340,7 @@ target_directory=Doelmap
 technology=Technologie
 technology_adapter=Technologie-adapter
 technology_adapters=Technologie-adapters
+token_url=Token url
 tools=Instrumenten
 transparency=Transparantie
 type=Type

@@ -2088,6 +2088,8 @@ editor still reads the model on the event dispatch thread while a `FlexoTask` mo
 
 ### CORE-D-104 — Language server: `shutdown` is never answered, `exit` kills the JVM that hosts it  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#159](https://github.com/openflexo-team/openflexo-core/issues/159)
+
 **Symptom (seen 2026-12-14 with a JSON-RPC client over the socket, and in Emacs/eglot, branch 3.0).**
 - `FMLLanguageServer.shutdown()` returns `null` instead of a future: lsp4j sends no response, and the client waits until its own
   timeout before sending `exit`.
@@ -2105,6 +2107,8 @@ client connection, and the constructor without argument does nothing. Tests: `Te
 protocol) and `TestLSPService.testExitEndsTheSessionNotTheJVM` (the service hosted by a service manager closes the session, the JVM goes on).
 
 ### CORE-D-105 — Language server: `didSave` and the workspace notifications throw `UnsupportedOperationException`  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#160](https://github.com/openflexo-team/openflexo-core/issues/160)
 
 **Symptom (seen 2026-12-14, branch 3.0).** `textDocument/didSave`, `workspace/didChangeConfiguration` and
 `workspace/didChangeWatchedFiles` are generated stubs that throw `UnsupportedOperationException`. lsp4j logs a warning with the stack for

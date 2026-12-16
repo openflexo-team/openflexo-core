@@ -1919,6 +1919,8 @@ are not rewritten.
 
 ### CORE-F-34 — A launcher for the FML language server, over stdio or a socket  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#161](https://github.com/openflexo-team/openflexo-core/issues/161)
+
 **Problem (2026-12-14).** The language server of `fml-lsp` can only run inside a service manager: `LSPService` is a `FlexoService` found by
 `ServiceLoader`, which opens a socket on port 5007 (fixed), accepts one client once, and is started by no application. There is no `main` and
 no stdio mode, which is how VS Code, IntelliJ (LSP4IJ), Eclipse (LSP4E), Neovim or Emacs launch a language server. Testing the server
@@ -1940,3 +1942,72 @@ client. The process ends on `exit` with the protocol's code, or with 1 when the 
 over stdio and over a socket, and with Emacs 29 (eglot, configured with the command). Left: no editor extension is provided (VS Code would
 need one); the distribution carries the whole runtime classpath of `fml-lsp` (about 40 MB), although the server only needs lsp4j and
 `FMLKeywords` today.
+
+### CORE-F-35 — The FML language server analyses FML: parsing, semantics, imports, diagnostics (standalone mode)  ·  `IN PROGRESS`
+
+**GitHub:** [openflexo-team/openflexo-core#162](https://github.com/openflexo-team/openflexo-core/issues/162)
+
+**Problem (2026-12-16).** The language server of `fml-lsp` never parses FML: it keeps the text of open documents in a map, completes with
+a fixed list of keywords, hovers keywords only and renames by text substitution. It reports no error, knows no import and no type.
+
+**Decided with the user (2026-12-16).**
+1. **Standalone mode first.** The analysis is done by the server started by `FMLLanguageServerLauncher` (`CORE-F-34`), with a service
+   manager of its own. The server embedded in the application (`LSPService`) is not concerned for now.
+2. **The chain of the integrated FML editor is reused**, not reinvented: parse the text of the editor buffer (`FMLCompilationUnitParser`),
+   merge it into the loaded unit (`updateWith`, within `TextUpdate`), `resolveUnresolvedTypes`, `manageImports`, `revalidateAllBindings`,
+   validate (`VirtualModelLibrary.getFMLValidationModel()`). It is written in `fml-lsp` first; once proven, it is to be moved into the core so
+   that `FMLEditorParser` (openflexo-ui) uses the same code.
+3. **Technology adapters: the core only** in phase 1 (FML and FML-RT). How to add others (a distribution per product, a folder of jars
+   given as an option) is decided later; until then a `use` of a technology absent from the classpath does not resolve.
+
+**Design.**
+- `initialize`: a `DefaultFlexoServiceManager` without directory watching, FML and FML-RT activated, one `DirectoryResourceCenter` per
+  workspace folder of the client; resource centers are loaded in the background so that `initialize` answers at once. `LSPService` is not
+  registered (it would open its own socket in the server).
+- Documents: a buffer open in the editor is authoritative, in memory only; a closed document is read from the disk by the resource
+  centers. The server never saves anything.
+- `didOpen` / `didChange` (after a short delay): find the `CompilationUnitResource` of the file URI, run the chain on the buffer, publish
+  the diagnostics of the file (`publishDiagnostics`): syntax error (`ParseException`), semantic issues and warnings
+  (`SemanticAnalysisIssue` / `SemanticAnalysisWarning`), validation errors and warnings located by the pretty-print fragment of their
+  object.
+- A syntax error keeps the previous model and is the only diagnostic published (the parser is all or nothing, `CORE-F-29`).
+- Every access to the model goes through one thread.
+
+**Phases.**
+1. Diagnostics of open documents (this entry's first step).
+2. Several files: an import of an unsaved buffer, revalidation of the documents that import a changed one, `didClose` back to the disk,
+   changes made outside the editor (`didChangeWatchedFiles`).
+3. Features built on the model: go to definition (imports, types), hover with types, document outline. Contextual completion is `UI-F-5`.
+
+**Acceptance criteria (phase 1).** In a workspace folder holding FML units, opening or editing a unit publishes, at the right line and
+column: a syntax error; an unresolved type; a validation error. A correct unit publishes no diagnostic. Editing a buffer leaves the file
+on disk unchanged. Shown by tests that drive the server through the protocol.
+
+**Progress (2026-12-16) — phase 1 done.** Package `org.openflexo.foundation.lsp.workspace` of `fml-lsp`: `FMLWorkspace` (service manager
+without `LSPService`, resource centers of the workspace folders, one model thread, analyses delayed while the text changes),
+`FMLDocumentAnalyzer` (the chain of the editor, diagnostics), `TextPositions` (conversion of positions). The launcher creates a workspace;
+the server embedded in the application does not. Tests: `TestFMLDiagnostics` (syntax error, unresolved type, invalid binding, duplicate
+properties, each at its range; a correct unit has no error; the file on disk is unchanged). Checked with the installed `bin/fml-lsp` over
+stdio on a copy of the 129 units of `TestResourceCenter/FML`: `initialize` answers in 0.4 s, the first diagnostics come 2.7 s later.
+Found on the way:
+- A `DirectoryResourceCenter` writes `.metadata` files next to the units of the workspace folder: the server does write into the folders of
+  the user, although it saves no unit.
+- The validation warnings of the integrated editor are published too, among them "has no deletion scheme" and "has no behaviours" on
+  every concept: noisy in an editor that shows all warnings in a list.
+- The server writes on its standard error what the platform logs while loading (about 600 lines at `INFO` for the 129 units).
+- `fml-lsp` needs `flexo-foundation-rm` at run time (`CompilationUnitResourceImpl` is loaded by reflection).
+
+Fixed after the review of phase 1 (`TestFMLWorkspaceAnalyses`, which fails on the first version: 3 then 11 listeners on the unit after 10
+analyses):
+- one validation report per resource, revalidated (as the editor does) and released when the document closes: a new report at each
+  analysis left its listeners on every object of the unit;
+- the undo manager of the server is disabled (the loading of the classpath resource centers had opened a recording that every analysis
+  would have filled);
+- no directory watching: `DefaultFlexoServiceManager` ignores its flag and always watches, so the server overrides
+  `createResourceCenterService` (a watcher would reload a saved file in its own thread, outside the model thread);
+- a closed document gets no diagnostics from an analysis still running; `setUnparseableContents` is kept up to date as in the editor.
+
+Left for the next phases (not decided yet):
+- the imports that `manageImports` adds to the model are not written back to the buffer (the editor prints the text again);
+- a workspace folder is a whole resource center: opening a repository root also loads the copies in `build/` or `bin/`, with the same URIs;
+- the resource centers declared on the classpath are loaded too.
