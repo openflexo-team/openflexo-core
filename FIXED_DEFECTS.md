@@ -534,6 +534,8 @@ written by hand designates nothing and is reported by the new rule only.
 
 ### CORE-D-106 — A unit that uses a technology absent from the classpath does not load: NullPointerException in the semantic analysis  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#163](https://github.com/openflexo-team/openflexo-core/issues/163)
+
 **Symptom (seen 2026-12-16 in VS Code through the FML language server, on the units of `mom-challenge`, branch 3.0).** A unit whose `use`
 names a model slot class that is not on the classpath (its technology adapter is not installed) is not loaded at all. The semantic
 analysis warns `Cannot find model slot class org.openflexo.ta.json.JSONModelSlot`, then fails with a `NullPointerException` on the first

@@ -2019,6 +2019,8 @@ editor and in the Problems view, and the server ends with the window.
 
 ### CORE-F-36 — The language server gets its service manager instead of creating it; `LSPService` becomes the one entry point, opt-in  ·  `TODO`
 
+**GitHub:** [openflexo-team/openflexo-core#164](https://github.com/openflexo-team/openflexo-core/issues/164)
+
 **Problem (2026-12-17, raised by the user).** The standalone server and the service manager are assembled the wrong way round. The
 launcher creates an `FMLLanguageServer` and an `FMLWorkspace`, and `FMLWorkspace` creates its own `DefaultFlexoServiceManager` at
 `initialize` (CORE-F-35): without `LSPService`, without directory watching, with undo disabled. Meanwhile `LSPService`, the
@@ -2042,3 +2044,45 @@ launcher creates an `FMLLanguageServer` and an `FMLWorkspace`, and `FMLWorkspace
 **Acceptance criteria.** The tests of `fml-lsp` pass unchanged in what they check (`TestFMLDiagnostics`, `TestFMLWorkspaceAnalyses`,
 `TestFMLLanguageServerProtocol`, `TestLSPService` adapted to the opt-in registration); no JVM opens port 5007 unless it registers
 `LSPService`; `bin/fml-lsp` behaves as before in VS Code and Emacs.
+
+### CORE-F-37 — The FML language server supports the technology adapters chosen by the user  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#165](https://github.com/openflexo-team/openflexo-core/issues/165)
+
+**Problem (2026-12-17).** The standalone server only knows the core technology adapters (FML, FML-RT, `CORE-F-35` decision 3): a unit that
+uses another technology does not resolve (since `CORE-D-106` it loads, its roles, behaviours and types being reported as unresolved). The
+units of `mom-challenge` use JSON, CSV, DocX and OWL, so most of their diagnostics are consequences of the missing adapters.
+
+**Verified by an experiment (2026-12-17).** The server started with `java -cp` on the jars of the `fml-lsp` distribution plus those of
+`json-ta`: the two JSON units of `mom-challenge` go from 50 and 29 errors to none; the JSON adapter is found by `ServiceLoader` at startup
+and activated on demand by the `use` of the unit (`CompilationUnitResourceImpl.activateRequiredTechnologies`); an error put in the buffer
+is reported alone at its line. The JSON adapter adds only 5 jars to those of the server (`json-ta`, `flexo-ontology`, three of Jackson):
+the runtime classpath of the adapter module minus what the server already has.
+
+**Constraint.** The jars of an adapter must be on the main classpath of the server JVM, not in a class loader created afterwards: the model
+slot class of a `use` is loaded by `Class.forName` in `UseDeclarationNode` (fml-parser), with the class loader of fml-parser. Whoever starts
+the server builds its classpath.
+
+**Design (to be agreed).**
+1. **A bundle per adapter** (`BUILD-F-10` in openflexo-buildplugin): the jars of the adapter module without its `-ui` module, minus those of
+   the server distribution, built for the same OpenFlexo version as the server, published with the adapter.
+2. **The client builds the classpath.** The VS Code extension starts `java -cp <server jars>:<bundles>` with the launcher class, instead of
+   the start script whose classpath is fixed; `fml.java.home` gives the Java. For other editors (Emacs), the start script accepts an
+   extra classpath (an environment variable or an option read by the script).
+3. **Choosing the adapters in the extension** (recorded in openflexo-vscode as `VSCODE-F-1`), two levels that can be combined:
+   - a setting `fml.technologyAdapters` with a boolean per known adapter, shown as check boxes in the settings of VS Code (to be checked
+     on the current VS Code);
+   - extension points: the FML extension declares a contribution point (for instance `contributes.fmlTechnologyAdapters`); an extension
+     per adapter ("FML JSON", "FML Excel") carries its bundle and declares its jars there; the FML extension collects them from the installed
+     extensions (`vscode.extensions.all`) at startup. Installing or disabling such an extension enables or disables the adapter. The Java
+     extension of Red Hat works this way for the bundles of its server.
+4. **Where the bundles come from**: inside the adapter extensions, downloaded from downloads.openflexo.org, or a local folder for a
+   developer; to be decided with the distribution of the server itself (see the discussion of 2026-12-17: setting, embedded server, or
+   download at first start).
+
+**Points of attention.** Conflicting versions of a third-party library between two adapters (mostly avoided by the central versions of
+`OpenFlexoThirdParty`, `BUILD-F-1`); memory of the server (512 MB may not do with OWL or EMF); an adapter whose non-UI module depends on a
+UI library.
+
+**Acceptance criteria.** With the JSON, CSV, DocX and OWL adapters chosen, the units of `mom-challenge` are analysed without any diagnostic
+caused by a missing adapter; with none chosen, the server behaves as today.
