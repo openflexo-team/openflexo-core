@@ -2100,7 +2100,8 @@ the server builds its classpath.
 
 **Decided with the user (2026-12-17).** How the server, the adapters and the VS Code extension are built, packaged and delivered:
 1. **A bundle per adapter** (`BUILD-F-10` in openflexo-buildplugin): a zip of the jars of the adapter module (without its `-ui` module)
-   minus those of the server, with a `bundle.json` manifest, built for the same OpenFlexo version as the server. The build plugin adds the
+   minus those of the core runtime (`flexo-foundation`, `fml-parser`, `flexo-foundation-rm`, which the server contains: decision G7 of
+   phase 2), with a `bundle.json` manifest, built for the same OpenFlexo version as the server. The build plugin adds the
    task to every `*-ta` module; the bundle is published on Artifactory with the adapter, and copied to downloads.openflexo.org.
 2. **The client builds the classpath.** The VS Code extension starts `java -cp <server jars>:<bundles>` with the launcher class, not the
    start script whose classpath is fixed. For other editors (Emacs), the start script adds the classpath given by an environment variable
@@ -2119,7 +2120,11 @@ the server builds its classpath.
    are defects of their own and block no publication.
 
 **Server side of this entry.** The start script accepts `FML_LSP_CLASSPATH`; the server logs on its standard error, at startup, the
-adapters it found (identifier and version), so that a missing bundle is visible in the output of the editor.
+adapters it found (identifier and version), so that a missing bundle is visible in the output of the editor. Done in phase 2, with
+`CORE-F-38` and `BUILD-F-10`, to check the bundles with `bin/fml-lsp` (decision G4, 2026-12-17). Implemented (2026-12-17): both start
+scripts add the classpath of `FML_LSP_CLASSPATH` after their own; the server logs `technology adapters found: FML, FML@RT, CSV
+(3.0-SNAPSHOT), ...`. With the bundles of JSON, CSV, DocX and OWL, the units of `mom-challenge` go from 166 errors to none: the acceptance
+criterion of this entry is met on the server side; the choice of the adapters in VS Code is `VSCODE-F-1`.
 
 **Points of attention.** Conflicting versions of a third-party library between two adapters (mostly avoided by the central versions of
 `OpenFlexoThirdParty`, `BUILD-F-1`); memory of the server (512 MB may not do with OWL or EMF); an adapter whose non-UI module depends on a
@@ -2129,7 +2134,7 @@ other resource centers of the classpath (left open by `CORE-F-35`).
 **Acceptance criteria.** With the JSON, CSV, DocX and OWL adapters chosen, the units of `mom-challenge` are analysed without any diagnostic
 caused by a missing adapter; with none chosen, the server behaves as today.
 
-### CORE-F-38 — The FML language server is published as a distribution with a manifest  ·  `TODO`
+### CORE-F-38 — The FML language server is published as a distribution with a manifest  ·  `IN PROGRESS`
 
 **GitHub:** [openflexo-team/openflexo-core#166](https://github.com/openflexo-team/openflexo-core/issues/166)
 
@@ -2149,6 +2154,18 @@ image: its launcher fixes the classpath, while the client adds the bundles of th
   their Maven coordinates and their SHA-256.
 - The launcher answers `--version` (OpenFlexo version, on the standard output, then ends) without starting a server.
 - The launch contract (main class, `--stdio`, `--port <n>`, `FML_LSP_CLASSPATH`) is written in the README of `fml-lsp`, after `CORE-F-36`.
+
+**Decided with the user (2026-12-17, phase 2).**
+- **G1** – The manifest is written by the build plugin, from a `lspServer { }` block that only `fml-lsp` declares, with the same code and
+  the same jar list format as the `bundle.json` of the adapters (`BUILD-F-10`).
+- **G5** – `--version` reads the `Implementation-Version` of the jar of `fml-lsp`, set by its `build.gradle`.
+
+**Progress (2026-12-17) — implemented, not published yet.** `fml-lsp/build.gradle` declares `lspServer { manifest = 'fml-lsp.json';
+classpathVariable = 'FML_LSP_CLASSPATH' }`: `fml-lsp.json` is at the root of `build/install/fml-lsp` and of the `distZip` (root folder
+`fml-lsp-<version>/`), which is published with the classifier `dist` (checked in a temporary Maven repository: `fml-lsp-<v>-dist.zip`).
+The manifest lists the 77 jars as `lib/<jar>` with coordinates and SHA-256 (all checked against the zip). `bin/fml-lsp --version` prints
+`fml-lsp 3.0-SNAPSHOT`. The launch contract is in `fml-lsp/README.md`. Left: the publication by the Jenkins job of openflexo-core, with
+the plugin published again (`BUILD-F-10`).
 
 **Acceptance criteria.** The `dist` zip of a snapshot can be fetched anonymously from maven.openflexo.org; started with the `java` and the
 options of its manifest, it answers `initialize`; `--version` prints the version of the manifest.

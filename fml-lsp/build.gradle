@@ -27,3 +27,16 @@ jpackage {
     console = true
     jvmOptions = ['-Xmx512m', '-Djava.awt.headless=true']
 }
+// The distribution an editor extension embeds (CORE-F-38): build/install/fml-lsp and the distZip, published with the classifier dist,
+// hold fml-lsp.json (version, main class, JVM options, jars with their coordinates and SHA-256). The start scripts add the classpath
+// of FML_LSP_CLASSPATH to theirs: the bundles of the technology adapters (CORE-F-37, BUILD-F-10)
+lspServer {
+    manifest = 'fml-lsp.json'
+    classpathVariable = 'FML_LSP_CLASSPATH'
+}
+// Read by --version
+jar {
+    manifest {
+        attributes('Implementation-Title': 'fml-lsp', 'Implementation-Version': project.version)
+    }
+}

@@ -7,6 +7,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
+import org.openflexo.foundation.technologyadapter.TechnologyAdapter;
 
 /**
  * Command-line launcher of the FML language server, for an editor that starts the server itself (VS Code, IntelliJ with LSP4IJ, Eclipse
@@ -17,7 +18,11 @@ import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
  * Nothing else is written on the standard output: the standard output is the protocol channel.</li>
  * <li>With {@code --port <n>}, the server listens on that port of the loopback interface and serves one client, for a client that connects
  * to a server already running.</li>
+ * <li>With {@code --version}, it prints its version on the standard output and ends (CORE-F-38).</li>
  * </ul>
+ *
+ * The technology adapters supported are those on the classpath (CORE-F-37): the start script adds the classpath of the environment
+ * variable {@code FML_LSP_CLASSPATH} to its own. They are listed on the standard error at startup.
  *
  * The launcher builds the service manager of a server alone in its process ({@link StandaloneFMLServiceManager}), then registers the
  * {@link LSPService} in it with an {@link FMLWorkspace} (CORE-F-36). The process ends when the client sends {@code exit}: with the code 0
@@ -39,6 +44,10 @@ public class FMLLanguageServerLauncher {
 				}
 				else if ("--stdio".equals(args[i])) {
 					port = null;
+				}
+				else if ("--version".equals(args[i])) {
+					System.out.println("fml-lsp " + version());
+					System.exit(0);
 				}
 				else {
 					usage();
@@ -73,7 +82,7 @@ public class FMLLanguageServerLauncher {
 	}
 
 	private static void usage() {
-		System.err.println("Usage: fml-lsp [--stdio | --port <n>]");
+		System.err.println("Usage: fml-lsp [--stdio | --port <n> | --version]");
 		System.exit(2);
 	}
 
@@ -87,8 +96,35 @@ public class FMLLanguageServerLauncher {
 	 */
 	public static LSPService startStandaloneServer(LSPTransport transport, long analysisDelayMs) {
 		StandaloneFMLServiceManager serviceManager = new StandaloneFMLServiceManager();
+		logger.info("FML language server " + version() + ", technology adapters found: " + technologyAdapters(serviceManager));
 		LSPService service = new LSPService(transport, new FMLWorkspace(serviceManager, analysisDelayMs));
 		serviceManager.registerService(service);
 		return service;
+	}
+
+	/**
+	 * @return the version of fml-lsp, from the manifest of its jar ("development" when run from the classes of a workspace)
+	 */
+	public static String version() {
+		String version = FMLLanguageServerLauncher.class.getPackage().getImplementationVersion();
+		return version != null ? version : "development";
+	}
+
+	/**
+	 * @return the technology adapters found on the classpath, with the version of their jar when it has one: "JSON (3.0-SNAPSHOT), ..."
+	 */
+	private static String technologyAdapters(StandaloneFMLServiceManager serviceManager) {
+		StringBuilder result = new StringBuilder();
+		for (TechnologyAdapter<?> adapter : serviceManager.getTechnologyAdapterService().getTechnologyAdapters()) {
+			if (result.length() > 0) {
+				result.append(", ");
+			}
+			result.append(adapter.getIdentifier());
+			String version = adapter.getClass().getPackage() != null ? adapter.getClass().getPackage().getImplementationVersion() : null;
+			if (version != null) {
+				result.append(" (").append(version).append(")");
+			}
+		}
+		return result.toString();
 	}
 }
