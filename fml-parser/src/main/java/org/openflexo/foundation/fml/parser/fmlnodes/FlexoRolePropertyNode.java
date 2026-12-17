@@ -53,6 +53,7 @@ import org.openflexo.foundation.fml.FMLPropertyValue;
 import org.openflexo.foundation.fml.FlexoConceptInstanceRole;
 import org.openflexo.foundation.fml.FlexoConceptInstanceType;
 import org.openflexo.foundation.fml.FlexoRole;
+import org.openflexo.foundation.fml.UnresolvedRole;
 import org.openflexo.foundation.fml.parser.FMLCompilationUnitSemanticsAnalyzer;
 import org.openflexo.foundation.fml.parser.TypeFactory;
 import org.openflexo.foundation.fml.parser.node.AFmlFullyQualifiedInnerConceptDecl;
@@ -101,12 +102,27 @@ public class FlexoRolePropertyNode<N extends PInnerConceptDecl, R extends FlexoR
 			// In this case this is a FlexoConceptInstanceRole
 			roleClass = FlexoConceptInstanceRole.class;
 		}
+		if (roleClass == null && (astNode instanceof AFmlInnerConceptDecl || astNode instanceof AFmlFullyQualifiedInnerConceptDecl)) {
+			// A kind of role that cannot be resolved: its technology adapter is not on the classpath, or the kind is unknown (CORE-D-106).
+			// It is kept as written, reported by validation
+			roleClass = UnresolvedRole.class;
+		}
 		if (roleClass == null) {
 			throwIssue("Cannot find roleClass", getFragment(astNode));
 			return null;
 		}
 
 		R returned = (R) getFactory().newInstance(roleClass);
+		if (returned instanceof UnresolvedRole) {
+			UnresolvedRole unresolved = (UnresolvedRole) returned;
+			if (astNode instanceof AFmlFullyQualifiedInnerConceptDecl) {
+				unresolved.setTAId(((AFmlFullyQualifiedInnerConceptDecl) astNode).getTaId().getText());
+			}
+			unresolved.setRoleKind(getRoleFragment().getRawText());
+			if (getFMLParameters() != null) {
+				unresolved.setParametersText(getFMLParametersFragment().getRawText());
+			}
+		}
 		returned.setVisibility(getVisibility(getPVisibility()));
 		try {
 			returned.setName(getLidentifierName().getText());
@@ -192,7 +208,10 @@ public class FlexoRolePropertyNode<N extends PInnerConceptDecl, R extends FlexoR
 		// The name of the role keeps the text written ("FlexoConceptInstanceRole" for "ConceptInstance") while it does not change
 		when(() -> requiresWithClause())
 				.thenAppend(dynamicContents(() -> serializeFlexoRoleName(getModelObject())).keepingParsedTextWhileUnchanged(), getRoleFragment());
-		when(() -> requiresWithClause() && requiresFMLParameters())
+		// An unresolved role prints its parameters as they were written (CORE-D-106)
+		when(() -> isUnresolved() && getUnresolvedParametersText() != null)
+				.thenAppend(dynamicContents(() -> getUnresolvedParametersText()), getFMLParametersFragment());
+		when(() -> !isUnresolved() && requiresWithClause() && requiresFMLParameters())
 				.thenAppend(staticContents("("), getFMLParametersLParFragment())
 				.thenAppend(childrenContents("", "",() -> getModelObject().getFMLPropertyValues(getFactory()), ",", "", Indentation.DoNotIndent, FMLPropertyValue.class))
 				.thenAppend(staticContents(")"), getFMLParametersRParFragment());
@@ -203,6 +222,14 @@ public class FlexoRolePropertyNode<N extends PInnerConceptDecl, R extends FlexoR
 				.thenAppend(childContents("", () -> getModelObject().getInitializer(), "", Indentation.DoNotIndent));
 		append(staticContents(";"), getSemiFragment());
 		// @formatter:on
+	}
+
+	protected boolean isUnresolved() {
+		return getModelObject() instanceof UnresolvedRole;
+	}
+
+	protected String getUnresolvedParametersText() {
+		return ((UnresolvedRole) getModelObject()).getParametersText();
 	}
 
 	/** The FML properties of the role that have a value */

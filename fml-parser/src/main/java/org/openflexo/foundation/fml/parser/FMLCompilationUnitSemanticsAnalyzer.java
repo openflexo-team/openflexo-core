@@ -655,36 +655,31 @@ public class FMLCompilationUnitSemanticsAnalyzer extends FMLSemanticsAnalyzer {
 	public void inAFmlInnerConceptDecl(AFmlInnerConceptDecl node) {
 		super.inAFmlInnerConceptDecl(node);
 		Class<? extends FlexoRole<?>> roleClass = getFMLFactory().getRoleClass(node.getRole());
-		if (roleClass != null) {
-			if (ModelSlot.class.isAssignableFrom(roleClass)) {
-				push(retrieveFMLNode(node, n -> (ModelSlotPropertyNode) getPropertyFactory().makeModelSlotPropertyNode(n)));
-			}
-			else {
-				push(retrieveFMLNode(node, n -> (FlexoRolePropertyNode) getPropertyFactory().makeFlexoRolePropertyNode(n)));
-			}
+		if (roleClass != null && ModelSlot.class.isAssignableFrom(roleClass)) {
+			push(retrieveFMLNode(node, n -> (ModelSlotPropertyNode) getPropertyFactory().makeModelSlotPropertyNode(n)));
 		}
 		else {
-			compilationUnitNode.throwIssue("role_not_found: " + node.getRole().getText(), getFragment(node.getRole()));
+			// A role whose kind cannot be resolved (its technology adapter is absent, or the kind is unknown) becomes an UnresolvedRole,
+			// kept as written and reported by validation (CORE-D-106)
+			push(retrieveFMLNode(node, n -> (FlexoRolePropertyNode) getPropertyFactory().makeFlexoRolePropertyNode(n)));
 		}
 	}
 
 	@Override
 	public void outAFmlInnerConceptDecl(AFmlInnerConceptDecl node) {
 		super.outAFmlInnerConceptDecl(node);
-		Class<? extends FlexoRole<?>> roleClass = getFMLFactory().getRoleClass(node.getRole());
-		if (roleClass != null) {
-			pop();
-		}
+		pop();
 	}
 
 	@Override
 	public void inAFmlFullyQualifiedInnerConceptDecl(AFmlFullyQualifiedInnerConceptDecl node) {
 		super.inAFmlFullyQualifiedInnerConceptDecl(node);
 		Class<? extends FlexoRole<?>> roleClass = getFMLFactory().getRoleClass(node.getTaId(), node.getRole());
-		if (ModelSlot.class.isAssignableFrom(roleClass)) {
+		if (roleClass != null && ModelSlot.class.isAssignableFrom(roleClass)) {
 			push(retrieveFMLNode(node, n -> (ModelSlotPropertyNode) getPropertyFactory().makeModelSlotPropertyNode(n)));
 		}
 		else {
+			// As for the short form: an unresolved kind becomes an UnresolvedRole (CORE-D-106)
 			push(retrieveFMLNode(node, n -> (FlexoRolePropertyNode) getPropertyFactory().makeFlexoRolePropertyNode(n)));
 		}
 	}

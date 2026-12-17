@@ -113,7 +113,8 @@ import org.openflexo.toolbox.StringUtils;
  */
 @ModelEntity(isAbstract = true)
 @ImplementationClass(FlexoRole.FlexoRoleImpl.class)
-@Imports({ @Import(FlexoConceptInstanceRole.class), @Import(PrimitiveRole.class), @Import(FMLVariable.class) })
+@Imports({ @Import(FlexoConceptInstanceRole.class), @Import(PrimitiveRole.class), @Import(FMLVariable.class),
+		@Import(UnresolvedRole.class) })
 public interface FlexoRole<T> extends FlexoProperty<T>, FMLControlGraphOwner {
 
 	@PropertyIdentifier(type = String.class)

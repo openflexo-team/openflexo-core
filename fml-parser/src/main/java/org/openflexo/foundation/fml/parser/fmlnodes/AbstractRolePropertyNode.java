@@ -41,6 +41,7 @@ package org.openflexo.foundation.fml.parser.fmlnodes;
 import java.util.logging.Logger;
 
 import org.openflexo.foundation.fml.FlexoRole;
+import org.openflexo.foundation.fml.UnresolvedRole;
 import org.openflexo.foundation.fml.parser.FMLCompilationUnitSemanticsAnalyzer;
 import org.openflexo.foundation.fml.parser.node.AFmlFullyQualifiedInnerConceptDecl;
 import org.openflexo.foundation.fml.parser.node.AFmlInnerConceptDecl;
@@ -74,6 +75,9 @@ public abstract class AbstractRolePropertyNode<N extends PInnerConceptDecl, R ex
 	}
 
 	protected String serializeFlexoRoleName(FlexoRole<?> role) {
+		if (role instanceof UnresolvedRole) {
+			return ((UnresolvedRole) role).getRoleKind();
+		}
 		return role.getFMLKeyword(getFactory());
 		// return role.getImplementedInterface().getSimpleName();
 	}
@@ -81,6 +85,9 @@ public abstract class AbstractRolePropertyNode<N extends PInnerConceptDecl, R ex
 	protected boolean isFullQualified() {
 		if (getASTNode() instanceof AFmlFullyQualifiedInnerConceptDecl) {
 			return true;
+		}
+		if (getASTNode() == null && getModelObject() instanceof UnresolvedRole) {
+			return ((UnresolvedRole) getModelObject()).getTAId() != null;
 		}
 		return false;
 	}

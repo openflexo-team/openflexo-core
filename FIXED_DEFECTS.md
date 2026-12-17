@@ -532,6 +532,45 @@ textual FML does not keep the FlexoIDs, which are numbered again at each parse.
 **Tests.** `TestCreateElementImport` (flexo-foundation-test): `ensureElementImport` refuses a concept of another unit; an import of it
 written by hand designates nothing and is reported by the new rule only.
 
+### CORE-D-106 — A unit that uses a technology absent from the classpath does not load: NullPointerException in the semantic analysis  ·  `DONE`
+
+**Symptom (seen 2026-12-16 in VS Code through the FML language server, on the units of `mom-challenge`, branch 3.0).** A unit whose `use`
+names a model slot class that is not on the classpath (its technology adapter is not installed) is not loaded at all. The semantic
+analysis warns `Cannot find model slot class org.openflexo.ta.json.JSONModelSlot`, then fails with a `NullPointerException` on the first
+role of that technology, and the resource is left without data (`NO DATA has been deserialized`, then a second NPE in
+`CompilationUnitResourceImpl.finalizeLoadResourceData`). Two paths:
+- a role in its short form (`JSONDocument network with JSONModelSlot();`): `FMLFactory.getRoleClass(TIdent)` goes through the `use`
+  declarations and asks the technology adapter service for the roles of a null model slot class
+  (`DefaultTechnologyAdapterService.appendDeclareFlexoRoles`);
+- a role in its qualified form (`CSVDocument requirements with CSV::CSVModelSlot();`):
+  `FMLCompilationUnitSemanticsAnalyzer.inAFmlFullyQualifiedInnerConceptDecl` calls `isAssignableFrom` on a null role class, where its
+  sibling `inAFmlInnerConceptDecl` reports `role_not_found`.
+
+The application has the same defect for a project that uses a technology adapter absent from the installation.
+
+**How to reproduce.** `TestUnavailableTechnologyAdapter` (flexo-foundation-test) parses both forms without the JSON and CSV adapters.
+
+**Cause.** The analysis looked up roles, behaviours, FML objects and technology-specific types in every `use` declaration without
+skipping one whose model slot class was not found, and the qualified form of a role had no null check. Behaviours and technology-specific
+types failed the same way (found by review).
+
+**Fix (2026-12-16).** What cannot be resolved is kept as written and reported by validation, as `UnresolvedTechnologySpecificAction` already
+did for actions (decided with the user):
+- `UnresolvedRole` (a role or a model slot: `JSONDocument data with JSONModelSlot();`) and `UnresolvedBehaviour`
+  (`void foo() with JSON::JSONBehaviour(key="nodes") { ... }`), new entities of `flexo-foundation`, keep the technology identifier, the
+  kind and the text of the parameters; both prints, normalized included, write them back unchanged, so that a save cannot remove them.
+  Validation rules `RoleMustBeResolved` and `BehaviourMustBeResolved` report them as errors.
+- A technology-specific type of an absent technology (`JSONObject() obj;`) becomes an unresolved type named as written.
+- `FMLFactory` and `TypeFactory` skip a `use` whose model slot class is missing, so that a present technology declared after an absent
+  one still resolves.
+- A misspelt role kind of a present technology, which was a `role_not_found` semantic issue and lost the role, is now an `UnresolvedRole`
+  too.
+
+Tests: `TestUnavailableTechnologyAdapter` (6 tests, prints and reparse), `TestFMLDiagnostics.behaviourOfAnAbsentTechnology` (fml-lsp).
+Left: an unresolved model slot is a role, not a model slot; writing a value into an `UnresolvedRole` at run time raises an
+`UnsupportedOperationException` (an internal error) rather than an FML error naming the missing technology; an existing instance saved
+while the adapter was present was not tried.
+
 ## Instantiation
 
 ### CORE-D-15 — `new Child()` creates an instance of the parent when the child virtual model only inherits its creation scheme  ·  `DONE`

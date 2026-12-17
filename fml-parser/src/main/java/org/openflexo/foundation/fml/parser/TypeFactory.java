@@ -538,10 +538,19 @@ public class TypeFactory extends DepthFirstAdapter {
 	public void outATechnologySpecificType(ATechnologySpecificType node) {
 		super.outATechnologySpecificType(node);
 
-		registerTypeNode(node, instantiateType(specificTypesInfoStack.pop()));
+		registerTypeNode(node, instantiateType(specificTypesInfoStack.pop(), node.getIdent().getText()));
 	}
 
-	private Type instantiateType(SpecificTypeInfo specificTypeInfo) {
+	/**
+	 * @param writtenName
+	 *            the name of the type as written, for a type whose technology is not on the classpath
+	 */
+	private Type instantiateType(SpecificTypeInfo specificTypeInfo, String writtenName) {
+		if (specificTypeInfo.getTechnologySpecificTypeClass() == null) {
+			// A type of a technology absent from the classpath, or an unknown one (CORE-D-106): unresolved, as a plain type name is,
+			// and printed back as written
+			return new UnresolvedType(specificTypeInfo.getSerializationForm() != null ? specificTypeInfo.getSerializationForm() : writtenName);
+		}
 		TechnologyAdapter<?> ta = typingSpace.getServiceManager().getTechnologyAdapterService()
 				.getTechnologyAdapter(specificTypeInfo.getTechnologyAdapterClass());
 		return ta.instantiateType(specificTypeInfo);
@@ -562,13 +571,17 @@ public class TypeFactory extends DepthFirstAdapter {
 		factory.specificTypesInfoStack.push(specificTypeInfo);
 		node.getQualifiedArgumentList().apply(factory);
 		factory.specificTypesInfoStack.pop();
-		return factory.instantiateType(specificTypeInfo);
+		return factory.instantiateType(specificTypeInfo, node.getType().getText());
 	}
 
 	private Class<? extends TechnologySpecificType<?>> retrieveTechnologySpecificType(TIdent tsType) {
 
 		String identifier = tsType.getText();
 		for (UseModelSlotDeclaration useModelSlotDeclaration : typingSpace.getFMLCompilationUnit().getUseDeclarations()) {
+			// A use whose model slot class is not on the classpath has no type (CORE-D-106)
+			if (useModelSlotDeclaration.getModelSlotClass() == null) {
+				continue;
+			}
 			Class<? extends TechnologySpecificType<?>> technologySpecificType = typingSpace.getServiceManager()
 					.getTechnologyAdapterService().getTechnologySpecificType(useModelSlotDeclaration.getModelSlotClass(), identifier);
 			if (technologySpecificType != null) {

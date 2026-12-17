@@ -44,6 +44,7 @@ import java.util.logging.Logger;
 import org.openflexo.foundation.InvalidNameException;
 import org.openflexo.foundation.fml.FMLPropertyValue;
 import org.openflexo.foundation.fml.FlexoBehaviour;
+import org.openflexo.foundation.fml.UnresolvedBehaviour;
 import org.openflexo.foundation.fml.FlexoBehaviourArgument;
 import org.openflexo.foundation.fml.parser.ControlGraphFactory;
 import org.openflexo.foundation.fml.parser.FMLCompilationUnitSemanticsAnalyzer;
@@ -55,6 +56,7 @@ import org.openflexo.foundation.fml.parser.node.AFullQualifiedFmlParameters;
 import org.openflexo.foundation.fml.parser.node.Node;
 import org.openflexo.foundation.fml.parser.node.PFlexoBehaviourBody;
 import org.openflexo.foundation.fml.parser.node.PFmlParameters;
+import org.openflexo.foundation.fml.parser.node.TIdent;
 import org.openflexo.p2pp.PrettyPrintContext.Indentation;
 import org.openflexo.p2pp.RawSource.RawSourceFragment;
 
@@ -94,7 +96,22 @@ public class FMLBehaviourNode<N extends Node, B extends FlexoBehaviour> extends 
 
 		// System.out.println("behaviourClass=" + behaviourClass);
 
+		if (behaviourClass == null) {
+			// A kind of behaviour that cannot be resolved: its technology adapter is not on the classpath, or the kind is unknown
+			// (CORE-D-106). It is kept as written, reported by validation
+			behaviourClass = (Class<B>) UnresolvedBehaviour.class;
+		}
 		B returned = getFactory().newInstance(behaviourClass);
+		if (returned instanceof UnresolvedBehaviour) {
+			UnresolvedBehaviour unresolved = (UnresolvedBehaviour) returned;
+			if (astNode instanceof AFmlFullyQualifiedBehaviourDecl) {
+				unresolved.setTAId(((AFmlFullyQualifiedBehaviourDecl) astNode).getTaId().getText());
+			}
+			unresolved.setBehaviourKind(getFragment(getBehaviourIdentifier(astNode)).getRawText());
+			if (getFMLParameters(astNode) != null) {
+				unresolved.setParametersText(getFragment(getFMLParameters(astNode)).getRawText());
+			}
+		}
 		if (astNode instanceof AFmlBehaviourDecl) {
 			returned.setVisibility(getVisibility(((AFmlBehaviourDecl) astNode).getVisibility()));
 			try {
@@ -155,7 +172,10 @@ public class FMLBehaviourNode<N extends Node, B extends FlexoBehaviour> extends 
 			.thenAppend(dynamicContents(() -> getFMLFactory().serializeTAId(getModelObject())), getTaIdFragment())
 			.thenAppend(staticContents("::"), getColonColonFragment());
 		append(dynamicContents(() -> serializeFlexoBehaviourName(getModelObject())), getBehaviourFragment());
-		when(() -> hasFMLProperties())
+		// An unresolved behaviour prints its parameters as they were written (CORE-D-106)
+		when(() -> isUnresolved() && getUnresolvedParametersText() != null)
+		.thenAppend(dynamicContents(() -> getUnresolvedParametersText()), getFMLParametersFragment());
+		when(() -> !isUnresolved() && hasFMLProperties())
 		.thenAppend(staticContents("("), getFMLParametersLParFragment())
 		.thenAppend(childrenContents("","", () -> getModelObject().getFMLPropertyValues(getFactory()), ",","", Indentation.DoNotIndent,
 				FMLPropertyValue.class))
@@ -175,7 +195,35 @@ public class FMLBehaviourNode<N extends Node, B extends FlexoBehaviour> extends 
 		if (getASTNode() instanceof AFmlFullyQualifiedBehaviourDecl) {
 			return true;
 		}
+		if (getASTNode() == null && getModelObject() instanceof UnresolvedBehaviour) {
+			return ((UnresolvedBehaviour) getModelObject()).getTAId() != null;
+		}
 		return false;
+	}
+
+	protected boolean isUnresolved() {
+		return getModelObject() instanceof UnresolvedBehaviour;
+	}
+
+	protected String getUnresolvedParametersText() {
+		return ((UnresolvedBehaviour) getModelObject()).getParametersText();
+	}
+
+	private static TIdent getBehaviourIdentifier(Node astNode) {
+		if (astNode instanceof AFmlBehaviourDecl) {
+			return ((AFmlBehaviourDecl) astNode).getBehaviour();
+		}
+		return ((AFmlFullyQualifiedBehaviourDecl) astNode).getBehaviour();
+	}
+
+	private static PFmlParameters getFMLParameters(Node astNode) {
+		if (astNode instanceof AFmlBehaviourDecl) {
+			return ((AFmlBehaviourDecl) astNode).getFmlParameters();
+		}
+		if (astNode instanceof AFmlFullyQualifiedBehaviourDecl) {
+			return ((AFmlFullyQualifiedBehaviourDecl) astNode).getFmlParameters();
+		}
+		return null;
 	}
 
 	protected boolean hasReturnType() {
@@ -190,6 +238,9 @@ public class FMLBehaviourNode<N extends Node, B extends FlexoBehaviour> extends 
 	}
 
 	protected String serializeFlexoBehaviourName(FlexoBehaviour behaviour) {
+		if (behaviour instanceof UnresolvedBehaviour) {
+			return ((UnresolvedBehaviour) behaviour).getBehaviourKind();
+		}
 		return behaviour.getFMLKeyword(getFactory());
 	}
 

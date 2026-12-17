@@ -95,7 +95,10 @@ public class TestFMLDiagnostics {
 	 * Send a new text of the unit (opening it the first time) and return the diagnostics published for it
 	 */
 	private static List<Diagnostic> edit(String body, boolean open) throws Exception {
-		String text = HEADER + body;
+		return editText(HEADER + body, open);
+	}
+
+	private static List<Diagnostic> editText(String text, boolean open) throws Exception {
 		published.clear();
 		if (open) {
 			remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(uri, "fml", version, text)));
@@ -173,6 +176,25 @@ public class TestFMLDiagnostics {
 		assertEquals(Collections.emptyList(), errors(edit("model A {\n  String name;\n}\n", false)));
 		// The server never saves: the file still holds the text it had before the edits of the buffer
 		assertEquals(TEXT_ON_DISK, new String(Files.readAllBytes(unitFile.toPath()), StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * CORE-D-106: a unit that uses a technology absent from the server (JSON) is analysed; its behaviour of that technology is reported
+	 * by validation, at its place, instead of an internal error
+	 */
+	@Test
+	@TestOrder(7)
+	public void behaviourOfAnAbsentTechnology() throws Exception {
+		List<Diagnostic> diagnostics = editText("use org.openflexo.ta.json.JSONModelSlot as JSON;\n" + HEADER
+				+ "model A {\n  String name;\n  void foo() with JSON::JSONBehaviour() {\n    name = \"x\";\n  }\n}\n", false);
+		assertTrue(diagnostics.toString(), diagnostics.stream().noneMatch(d -> d.getMessage().contains("Internal error")));
+		List<Diagnostic> unresolved = diagnostics.stream().filter(d -> d.getMessage().contains("JSONBehaviour")).collect(Collectors.toList());
+		assertEquals(diagnostics.toString(), 1, unresolved.size());
+		assertEquals(DiagnosticSeverity.Error, unresolved.get(0).getSeverity());
+		assertEquals(diagnostics.toString(), 5, unresolved.get(0).getRange().getStart().getLine());
+		// The missing technology is a warning on the use, line 0
+		assertTrue(diagnostics.toString(), diagnostics.stream()
+				.anyMatch(d -> d.getMessage().contains("org.openflexo.ta.json.JSONModelSlot") && d.getRange().getStart().getLine() == 0));
 	}
 
 	private static class RecordingClient implements LanguageClient {

@@ -54,6 +54,8 @@ import org.openflexo.foundation.fml.annotations.FML;
 import org.openflexo.foundation.fml.editionaction.EditionAction;
 import org.openflexo.foundation.fml.editionaction.TechnologySpecificAction;
 import org.openflexo.foundation.fml.editionaction.UnresolvedTechnologySpecificAction;
+import org.openflexo.foundation.fml.UnresolvedBehaviour;
+import org.openflexo.foundation.fml.UnresolvedRole;
 import org.openflexo.foundation.fml.parser.node.TIdent;
 import org.openflexo.foundation.fml.rt.FMLRTModelSlot;
 import org.openflexo.foundation.technologyadapter.ModelSlot;
@@ -89,6 +91,10 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 			return FlexoConceptInstanceRole.class;
 		}
 		for (UseModelSlotDeclaration useModelSlotDeclaration : getAnalyzer().getCompilationUnit().getUseDeclarations()) {
+			// A use whose model slot class is not on the classpath has no role (CORE-D-106): it was reported as a warning
+			if (useModelSlotDeclaration.getModelSlotClass() == null) {
+				continue;
+			}
 			Class<? extends FlexoRole<?>> roleClass = getRoleClass(roleIdentifier, useModelSlotDeclaration.getModelSlotClass());
 			if (roleClass != null) {
 				return roleClass;
@@ -138,6 +144,10 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 
 	public String serializeTAId(Class<? extends ModelSlot<?, ?>> modelSlotClass) {
 		for (UseModelSlotDeclaration useModelSlotDeclaration : getAnalyzer().getCompilationUnit().getUseDeclarations()) {
+			// A use whose model slot class is not on the classpath (CORE-D-106)
+			if (useModelSlotDeclaration.getModelSlotClass() == null || modelSlotClass == null) {
+				continue;
+			}
 			if (useModelSlotDeclaration.getModelSlotClass().isAssignableFrom(modelSlotClass)) {
 				return useModelSlotDeclaration.getAbbrev();
 			}
@@ -146,12 +156,18 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 	}
 
 	public String serializeTAId(FlexoRole<?> role) {
+		if (role instanceof UnresolvedRole) {
+			return ((UnresolvedRole) role).getTAId();
+		}
 		Class<? extends ModelSlot<?, ?>> modelSlotClass = getModelSlotClass(role);
 		return serializeTAId(modelSlotClass);
 
 	}
 
 	public String serializeTAId(FlexoBehaviour behaviour) {
+		if (behaviour instanceof UnresolvedBehaviour) {
+			return ((UnresolvedBehaviour) behaviour).getTAId();
+		}
 		Class<? extends ModelSlot<?, ?>> modelSlotClass = getModelSlotClass(behaviour);
 		return serializeTAId(modelSlotClass);
 
@@ -216,6 +232,10 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 
 	public Class<? extends FlexoBehaviour> getBehaviourClass(TIdent behaviourIdentifier) {
 		for (UseModelSlotDeclaration useModelSlotDeclaration : getAnalyzer().getCompilationUnit().getUseDeclarations()) {
+			// A use whose model slot class is not on the classpath has no behaviour (CORE-D-106)
+			if (useModelSlotDeclaration.getModelSlotClass() == null) {
+				continue;
+			}
 			Class<? extends FlexoBehaviour> behaviourClass = getBehaviourClass(behaviourIdentifier,
 					useModelSlotDeclaration.getModelSlotClass());
 			if (behaviourClass != null) {
@@ -281,6 +301,10 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 	 */
 	public Class<? extends FMLObject> getFMLObjectClass(TIdent objectIdentifier) {
 		for (UseModelSlotDeclaration useModelSlotDeclaration : getAnalyzer().getCompilationUnit().getUseDeclarations()) {
+			// A use whose model slot class is not on the classpath has no object (CORE-D-106)
+			if (useModelSlotDeclaration.getModelSlotClass() == null) {
+				continue;
+			}
 			Class<? extends FMLObject> objectClass = getFMLObjectClass(objectIdentifier, useModelSlotDeclaration.getModelSlotClass());
 			if (objectClass != null) {
 				return objectClass;

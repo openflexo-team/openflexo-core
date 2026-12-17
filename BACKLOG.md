@@ -2011,3 +2011,34 @@ Left for the next phases (not decided yet):
 - the imports that `manageImports` adds to the model are not written back to the buffer (the editor prints the text again);
 - a workspace folder is a whole resource center: opening a repository root also loads the copies in `build/` or `bin/`, with the same URIs;
 - the resource centers declared on the classpath are loaded too.
+
+**VS Code extension (2026-12-16).** `GIT-3.0/openflexo-vscode` (not a repository yet): declares the FML language (`.fml`), starts the server
+given by the setting `fml.server.path` over stdio, colours FML with a TextMate grammar generated from `FMLKeywords` and `fml.sablecc`, and
+has a command to restart the server. Checked in VS Code 1.105 with an isolated profile: the diagnostics of an open unit appear in the
+editor and in the Problems view, and the server ends with the window.
+
+### CORE-F-36 — The language server gets its service manager instead of creating it; `LSPService` becomes the one entry point, opt-in  ·  `TODO`
+
+**Problem (2026-12-17, raised by the user).** The standalone server and the service manager are assembled the wrong way round. The
+launcher creates an `FMLLanguageServer` and an `FMLWorkspace`, and `FMLWorkspace` creates its own `DefaultFlexoServiceManager` at
+`initialize` (CORE-F-35): without `LSPService`, without directory watching, with undo disabled. Meanwhile `LSPService`, the
+`FlexoService` meant to host the server, is not used by the standalone server, and is unsuited to it:
+- it listens on a fixed socket (port 5007) for one client, while an editor starts a server over stdio;
+- it is registered through `META-INF/services`, so any JVM with `fml-lsp` on its classpath (tests included) opens port 5007 at startup,
+  which is why the standalone server has to exclude it.
+
+**Goal.** One architecture, assembled in two ways:
+- standalone: the launcher builds a service manager configured for a server alone in its process (no directory watching, no undo), with
+  an `LSPService` over stdio; the resource centers of the workspace folders are added at `initialize`;
+- embedded in the application (to be designed later: threads, two editors of the same resource): `LSPService` uses the service manager
+  of the application, over a socket.
+
+**Steps.**
+1. `LSPService` is opt-in: no longer registered by `ServiceLoader`, registered explicitly by whoever wants a language server.
+2. `LSPService` chooses its transport: stdio, or a socket with a configurable port (loopback only, as the launcher does).
+3. `FMLWorkspace` receives the service manager instead of creating it; the configuration proper to a standalone server (no directory
+   watching, no undo, the recording opened at construction closed) moves to the launcher.
+
+**Acceptance criteria.** The tests of `fml-lsp` pass unchanged in what they check (`TestFMLDiagnostics`, `TestFMLWorkspaceAnalyses`,
+`TestFMLLanguageServerProtocol`, `TestLSPService` adapted to the opt-in registration); no JVM opens port 5007 unless it registers
+`LSPService`; `bin/fml-lsp` behaves as before in VS Code and Emacs.

@@ -131,7 +131,8 @@ import org.openflexo.pamela.validation.ValidationRule;
 @ModelEntity(isAbstract = true)
 @ImplementationClass(FlexoBehaviour.FlexoBehaviourImpl.class)
 @Imports({ @Import(ActionScheme.class), @Import(DeletionScheme.class), @Import(NavigationScheme.class),
-		@Import(SynchronizationScheme.class), @Import(CreationScheme.class), @Import(CloningScheme.class), @Import(EventListener.class) })
+		@Import(SynchronizationScheme.class), @Import(CreationScheme.class), @Import(CloningScheme.class), @Import(EventListener.class),
+		@Import(UnresolvedBehaviour.class) })
 public interface FlexoBehaviour extends FlexoBehaviourObject, Function, FMLControlGraphOwner, FMLPrettyPrintable {
 
 	@PropertyIdentifier(type = FlexoConcept.class)
