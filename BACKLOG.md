@@ -2063,26 +2063,57 @@ the runtime classpath of the adapter module minus what the server already has.
 slot class of a `use` is loaded by `Class.forName` in `UseDeclarationNode` (fml-parser), with the class loader of fml-parser. Whoever starts
 the server builds its classpath.
 
-**Design (to be agreed).**
-1. **A bundle per adapter** (`BUILD-F-10` in openflexo-buildplugin): the jars of the adapter module without its `-ui` module, minus those of
-   the server distribution, built for the same OpenFlexo version as the server, published with the adapter.
-2. **The client builds the classpath.** The VS Code extension starts `java -cp <server jars>:<bundles>` with the launcher class, instead of
-   the start script whose classpath is fixed; `fml.java.home` gives the Java. For other editors (Emacs), the start script accepts an
-   extra classpath (an environment variable or an option read by the script).
-3. **Choosing the adapters in the extension** (recorded in openflexo-vscode as `VSCODE-F-1`), two levels that can be combined:
-   - a setting `fml.technologyAdapters` with a boolean per known adapter, shown as check boxes in the settings of VS Code (to be checked
-     on the current VS Code);
-   - extension points: the FML extension declares a contribution point (for instance `contributes.fmlTechnologyAdapters`); an extension
-     per adapter ("FML JSON", "FML Excel") carries its bundle and declares its jars there; the FML extension collects them from the installed
-     extensions (`vscode.extensions.all`) at startup. Installing or disabling such an extension enables or disables the adapter. The Java
-     extension of Red Hat works this way for the bundles of its server.
-4. **Where the bundles come from**: inside the adapter extensions, downloaded from downloads.openflexo.org, or a local folder for a
-   developer; to be decided with the distribution of the server itself (see the discussion of 2026-12-17: setting, embedded server, or
-   download at first start).
+**Decided with the user (2026-12-17).** How the server, the adapters and the VS Code extension are built, packaged and delivered:
+1. **A bundle per adapter** (`BUILD-F-10` in openflexo-buildplugin): a zip of the jars of the adapter module (without its `-ui` module)
+   minus those of the server, with a `bundle.json` manifest, built for the same OpenFlexo version as the server. The build plugin adds the
+   task to every `*-ta` module; the bundle is published on Artifactory with the adapter, and copied to downloads.openflexo.org.
+2. **The client builds the classpath.** The VS Code extension starts `java -cp <server jars>:<bundles>` with the launcher class, not the
+   start script whose classpath is fixed. For other editors (Emacs), the start script adds the classpath given by an environment variable
+   (`FML_LSP_CLASSPATH`) to its own.
+3. **One VS Code extension per adapter**, declaring its bundle through a contribution point of the FML extension, plus a setting for a
+   developer's local bundles; no check boxes (`VSCODE-F-1` in openflexo-vscode). The adapter extensions live in openflexo-vscode.
+4. **The server is embedded in the FML extension** and needs a Java 17 or later on the machine; it is published as a distribution with a
+   manifest (`CORE-F-38`), from which the extension and the bundles are built (`VSCODE-F-2`).
+5. **CI/CD**: the server distribution and the bundles come from the existing Jenkins jobs through Artifactory; the extensions are built by
+   GitHub Actions in openflexo-vscode (`VSCODE-F-3`); snapshots go to downloads.openflexo.org, the Marketplace and Open VSX at the 3.0
+   release, with versions `3.0.N` (`VSCODE-F-4`).
+6. **Order.** `CORE-F-36` first: it fixes the launch contract (main class, transport, configuration of a standalone server) before the
+   extension and the manifests depend on it. `BUILD-F-10` can go in parallel. Then `CORE-F-38`, this entry's start-script variable,
+   `VSCODE-F-1`/`VSCODE-F-2`, `VSCODE-F-3`, `VSCODE-F-4`.
+7. Not a gate: the `.metadata` files written into the workspace folders (`CORE-D-107`) and the noisy validation warnings (`CORE-D-108`)
+   are defects of their own and block no publication.
+
+**Server side of this entry.** The start script accepts `FML_LSP_CLASSPATH`; the server logs on its standard error, at startup, the
+adapters it found (identifier and version), so that a missing bundle is visible in the output of the editor.
 
 **Points of attention.** Conflicting versions of a third-party library between two adapters (mostly avoided by the central versions of
 `OpenFlexoThirdParty`, `BUILD-F-1`); memory of the server (512 MB may not do with OWL or EMF); an adapter whose non-UI module depends on a
-UI library.
+UI library; an adapter that brings a resource center at run time (`owl-ta` depends on `owl-ta-rc`), which the server loads with the
+other resource centers of the classpath (left open by `CORE-F-35`).
 
 **Acceptance criteria.** With the JSON, CSV, DocX and OWL adapters chosen, the units of `mom-challenge` are analysed without any diagnostic
 caused by a missing adapter; with none chosen, the server behaves as today.
+
+### CORE-F-38 — The FML language server is published as a distribution with a manifest  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#166](https://github.com/openflexo-team/openflexo-core/issues/166)
+
+**Problem (2026-12-17).** Only the jar of `fml-lsp` is published (Artifactory, by the Jenkins job of openflexo-core); its distribution
+(`installDist`, about 77 jars) exists only on the machine that built it. The VS Code extension embeds the server (`VSCODE-F-2`) and the
+bundles of the adapters are the jars of an adapter minus those of the server (`BUILD-F-10`): both need the server distribution of a given
+OpenFlexo version, built by the CI, and a description of it that a program can read.
+
+**Decided with the user (2026-12-17, see `CORE-F-37`).** The server is embedded in the FML extension, not downloaded at first start; it
+needs a Java 17 or later on the machine (an embedded `jlink` runtime per platform may be reconsidered at the 3.0 release). Not a `jpackage`
+image: its launcher fixes the classpath, while the client adds the bundles of the adapters.
+
+**Goal.**
+- The `distZip` of `fml-lsp` (`lib/*.jar`, `bin/fml-lsp`) is published with the module, as an artifact of classifier `dist`, by the
+  existing publication: the Jenkins job of openflexo-core publishes it with the jars.
+- The zip holds a manifest `fml-lsp.json`: OpenFlexo version, main class, JVM options (those of the `jpackage` block), the jars with
+  their Maven coordinates and their SHA-256.
+- The launcher answers `--version` (OpenFlexo version, on the standard output, then ends) without starting a server.
+- The launch contract (main class, `--stdio`, `--port <n>`, `FML_LSP_CLASSPATH`) is written in the README of `fml-lsp`, after `CORE-F-36`.
+
+**Acceptance criteria.** The `dist` zip of a snapshot can be fetched anonymously from maven.openflexo.org; started with the `java` and the
+options of its manifest, it answers `initialize`; `--version` prints the version of the manifest.

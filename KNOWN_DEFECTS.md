@@ -909,3 +909,40 @@ one. The separator after the last concept is attached to that concept's fragment
 its fragment as parsed (`keepingParsedTextWhileUnchanged`), with the indentation of its former place.
 
 **Workaround.** Reformat the unit (normalized print), or fix the text by hand in the FML editor before saving.
+
+## FML language server
+
+### CORE-D-107 — The FML language server writes `.metadata` files into the folders of the user  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#167](https://github.com/openflexo-team/openflexo-core/issues/167)
+
+**Symptom (seen 2026-12-16, branch 3.0).** The standalone server (`bin/fml-lsp`, `CORE-F-35`) never saves a unit, but each folder of the
+editor's workspace becomes a `DirectoryResourceCenter`, which writes `.metadata` files next to the units it finds. Opening a folder in VS
+Code or Emacs therefore adds files to the user's tree (and to the working copy of a git repository).
+
+**Verified.** Seen while checking phase 1 of `CORE-F-35` with the installed `bin/fml-lsp` over stdio, on a copy of the 129 units of
+`TestResourceCenter/FML`.
+
+**How to reproduce.** Copy a folder of FML units without any `.metadata`, start the server on it (VS Code with the extension, or the
+JSON-RPC client), open a unit: `.metadata` files appear in the folder.
+
+**Decided with the user (2026-12-17).** A defect of its own: it does not block the publication of the server or of the extension
+(`CORE-F-37`).
+
+### CORE-D-108 — The FML language server publishes validation warnings that are noise in an editor  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#168](https://github.com/openflexo-team/openflexo-core/issues/168)
+
+**Symptom (seen 2026-12-16, branch 3.0).** The server publishes every warning of the validation model of the integrated editor, among
+them "has no deletion scheme" and "has no behaviours" on nearly every concept. An editor that lists all the diagnostics of a workspace
+(the Problems view of VS Code) is filled with them, and the warnings that matter are lost.
+
+**Verified.** Seen while checking phase 1 of `CORE-F-35` on the units of `TestResourceCenter/FML`.
+
+**How to reproduce.** Open in VS Code, with the extension, a unit whose concepts declare no deletion scheme: one warning per concept.
+
+**Options (not decided).** Leave these rules out of what the server publishes; publish them at the `Hint` or `Information` level; or
+review the rules themselves, which the integrated editor shows too.
+
+**Decided with the user (2026-12-17).** A defect of its own: it does not block the publication of the server or of the extension
+(`CORE-F-37`).
