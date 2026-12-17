@@ -9,6 +9,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,7 +38,7 @@ public class TestFMLWorkspaceAnalyses {
 		Files.write(unitFile.toPath(), TEXT_1.getBytes(StandardCharsets.UTF_8));
 		String uri = unitFile.toURI().toString();
 
-		FMLWorkspace workspace = new FMLWorkspace(0);
+		FMLWorkspace workspace = new FMLWorkspace(new StandaloneFMLServiceManager(), 0);
 		workspace.open(Collections.singletonList(workspaceDir.toFile()));
 		workspace.waitLoaded(60, TimeUnit.SECONDS);
 
@@ -75,6 +76,35 @@ public class TestFMLWorkspaceAnalyses {
 		AtomicInteger listenersAfterClose = new AtomicInteger();
 		workspace.runInModelThread(() -> listenersAfterClose.set(listenerCount(resource.get())));
 		assertTrue("closing did not release the listeners of the validation report", listenersAfterClose.get() < listenersAfterTen.get());
+	}
+
+	/**
+	 * A workspace folder that cannot be opened is skipped: the units of the other folders are still analysed
+	 */
+	@Test
+	public void aFolderThatCannotBeOpenedDoesNotStopTheOthers() throws Exception {
+		Path workspaceDir = Files.createTempDirectory("fml-lsp-workspace");
+		File unitDir = new File(workspaceDir.toFile(), "B.fml");
+		unitDir.mkdirs();
+		File unitFile = new File(unitDir, "B.fml");
+		Files.write(unitFile.toPath(), TEXT_1.getBytes(StandardCharsets.UTF_8));
+		// A folder whose resource center fails to open, placed before the good one: a null file makes the opening fail, which is all
+		// this test needs (the reasons of a real failure, an IOException of the resource center, are hard to provoke)
+		FMLWorkspace workspace = new FMLWorkspace(new StandaloneFMLServiceManager(), 0);
+		workspace.open(Arrays.asList(null, workspaceDir.toFile()));
+		workspace.waitLoaded(60, TimeUnit.SECONDS);
+
+		AtomicReference<CompilationUnitResource> resource = new AtomicReference<>();
+		workspace.runInModelThread(() -> {
+			try {
+				resource.set(workspace.findResource(unitFile.toURI().toString()));
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+		});
+		assertNotNull("the unit of the folder that could be opened is not found", resource.get());
+		workspace.close();
+		assertTrue(workspace.isClosed());
 	}
 
 	private static int listenerCount(CompilationUnitResource resource) {

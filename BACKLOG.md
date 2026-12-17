@@ -2017,7 +2017,7 @@ given by the setting `fml.server.path` over stdio, colours FML with a TextMate g
 has a command to restart the server. Checked in VS Code 1.105 with an isolated profile: the diagnostics of an open unit appear in the
 editor and in the Problems view, and the server ends with the window.
 
-### CORE-F-36 — The language server gets its service manager instead of creating it; `LSPService` becomes the one entry point, opt-in  ·  `TODO`
+### CORE-F-36 — The language server gets its service manager instead of creating it; `LSPService` becomes the one entry point, opt-in  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#164](https://github.com/openflexo-team/openflexo-core/issues/164)
 
@@ -2044,6 +2044,41 @@ launcher creates an `FMLLanguageServer` and an `FMLWorkspace`, and `FMLWorkspace
 **Acceptance criteria.** The tests of `fml-lsp` pass unchanged in what they check (`TestFMLDiagnostics`, `TestFMLWorkspaceAnalyses`,
 `TestFMLLanguageServerProtocol`, `TestLSPService` adapted to the opt-in registration); no JVM opens port 5007 unless it registers
 `LSPService`; `bin/fml-lsp` behaves as before in VS Code and Emacs.
+
+**Decided with the user (2026-12-17).**
+1. **The service manager is built before the server listens.** The launcher builds the manager of the standalone server, then registers
+   `LSPService`, which starts listening: `LSPService` is a service of that manager. The cost is the construction of the manager before
+   `initialize` can be answered: 450-490 ms measured with the core adapters only (FML and FML-RT activated in 3 ms).
+2. **No default port.** The socket transport always takes its port (`--port` of the launcher; 0 in the tests, for a free port).
+3. **The workspace of `LSPService` is optional.** Without one (the server to be embedded in the application), the server analyses nothing,
+   as today, until the embedded mode is designed (threads, two editors of the same resource).
+4. **Directory watching**: `DefaultFlexoServiceManager` ignores its flag (`CORE-D-109`); the standalone server keeps overriding
+   `createResourceCenterService`, and the flag itself is fixed apart, since every test that passes `false` watches today.
+5. **The configuration of a standalone server is a class** of `fml-lsp`, `StandaloneFMLServiceManager`, used by the launcher and the tests.
+
+**Resolution (2026-12-17).**
+- `LSPService` is no longer in `META-INF/services`; it takes an `LSPTransport` (`stdio(in, out)` or `socket(port)`, loopback, 0 for a
+  free port) and an optional `FMLWorkspace`. It serves one session, once, in a daemon thread, never ends the JVM, and gives the exit code of
+  the session (`awaitExitCode()`: 0 after `shutdown` then `exit`, 1 for `exit` alone, a client gone, a port in use or `stop()`). A second
+  `initialize()` is refused. `stop()` also closes the workspace (its model thread). The static `createInstance`/`getInstance` are gone.
+- `FMLLanguageServerLauncher.startStandaloneServer` builds a `StandaloneFMLServiceManager` (no directory watching, undo disabled), then
+  registers the service with an `FMLWorkspace` that receives that manager; `main` exits with the code of the session. A manager that
+  cannot be built ends the server with 1 before it listens: the client gets no message, only the log.
+- `FMLWorkspace` activates FML and FML-RT when it opens the folders; a folder that cannot be opened is reported to the client and skipped,
+  the others are analysed (before, a failing folder left the following ones out).
+- On `exit`, the socket transport shuts down its input (the listening thread sees a clean end of stream); the stdio transport leaves the
+  standard streams alone, since closing the standard input while lsp4j reads it logs a SEVERE error, and the process ends right after.
+- Tests: `TestLSPService` (opt-in, socket and stdio sessions, client gone, port in use, stop, one session only, stop releases the
+  workspace), `TestFMLDiagnostics` now drives the server as the launcher assembles it, `TestFMLWorkspaceAnalyses` (a failing folder). 24
+  tests, all green. `bin/fml-lsp` checked with a JSON-RPC client over stdio and `--port`: diagnostics, exit code 0, no stack trace on the
+  standard error; standard input closed: 1; port in use: 1. `initialize` now answers after about 1.0 s instead of 0.4 s (decision 1).
+- Checked in VS Code by the user, on `mom-challenge`: diagnostics shown, an error typed appears and disappears when undone; closing VS Code
+  ends the server without any stack trace (the only ones in the log are the `ClassNotFoundException` of the absent adapters, as before,
+  `CORE-F-37`). Emacs not tried again: it starts the same script over stdio, the path checked with the JSON-RPC client.
+- Reviewed (`openflexo-reviewer`): no proven defect; the two traced races (a `stop()` right after `accept`, the order of the exit code and
+  the end of input) and the regression on a failing folder are fixed as above.
+- Left: the embedded mode (`LSPService` in the application, with a workspace on its service manager) is still to be designed; the
+  directory-watching flag is `CORE-D-109`.
 
 ### CORE-F-37 — The FML language server supports the technology adapters chosen by the user  ·  `TODO`
 

@@ -148,11 +148,6 @@ public class DefaultFlexoServiceManager extends FlexoServiceManager {
 
 	}
 
-	/*@Override
-	protected LSPService createLspService() {
-		return LSPService.createInstance();
-	}*/
-
 	@Override
 	protected FlexoEditingContext createEditingContext() {
 		return FlexoEditingContext.createInstance();

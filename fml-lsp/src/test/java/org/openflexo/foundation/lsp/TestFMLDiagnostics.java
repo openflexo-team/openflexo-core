@@ -39,7 +39,6 @@ import org.eclipse.lsp4j.services.LanguageServer;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.openflexo.foundation.lsp.server.FMLLanguageServer;
 import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 import org.openflexo.test.OrderedRunner;
 import org.openflexo.test.TestOrder;
@@ -74,13 +73,10 @@ public class TestFMLDiagnostics {
 		PipedOutputStream clientOut = new PipedOutputStream(serverIn);
 		PipedInputStream clientIn = new PipedInputStream();
 		PipedOutputStream serverOut = new PipedOutputStream(clientIn);
-		// No delay before an analysis: each change is analysed, in order
-		FMLWorkspace workspace = new FMLWorkspace(0);
-		FMLLanguageServer server = new FMLLanguageServer(code -> {
-		}, workspace);
-		Launcher<LanguageClient> serverLauncher = LSPLauncher.createServerLauncher(server, serverIn, serverOut);
-		server.connect(serverLauncher.getRemoteProxy());
-		serverLauncher.startListening();
+		// The server as the launcher assembles it (CORE-F-36), over a pair of streams; no delay before an analysis: each change is
+		// analysed, in order
+		LSPService service = FMLLanguageServerLauncher.startStandaloneServer(LSPTransport.stdio(serverIn, serverOut), 0);
+		FMLWorkspace workspace = service.getWorkspace();
 		Launcher<LanguageServer> clientLauncher = LSPLauncher.createClientLauncher(new RecordingClient(), clientIn, clientOut);
 		remote = clientLauncher.getRemoteProxy();
 		clientLauncher.startListening();

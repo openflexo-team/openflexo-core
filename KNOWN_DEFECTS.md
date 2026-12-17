@@ -740,6 +740,26 @@ locks in one order; adding an editor to a project probably should not mark it mo
 resource, so the pool thread of the dump would no longer hold the `FlexoProject` when it reaches `notifyResourceModified`. Not confirmed:
 run the UI tests of formod-module several times before closing.
 
+### CORE-D-109 — `DefaultFlexoServiceManager` ignores its directory-watching flag  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#169](https://github.com/openflexo-team/openflexo-core/issues/169)
+
+**Symptom (seen 2026-12-17, branch 3.0).** `new DefaultFlexoServiceManager(localization, enableDirectoryWatching, devMode)` always watches
+the directories of its resource centers: `createResourceCenterService(boolean enableDirectoryWatching)` returns
+`DefaultResourceCenterService.getNewInstance(true, false)`, whatever the argument. A caller that passes `false` (about thirty test classes of
+openflexo-core and of the technology adapters, `OpenflexoTestCase` included) gets a `DirectoryWatcher` all the same.
+
+**Verified.** By reading the code; the FML language server had to override `createResourceCenterService` to get a manager without watching
+(`CORE-F-35`, `CORE-F-36`).
+
+**How to reproduce.** Build a `DefaultFlexoServiceManager(null, false, false)`, add a `DirectoryResourceCenter`: a `DirectoryWatcher` thread
+is started.
+
+**Point of attention.** Honouring the flag stops watching in every test that passes `false`; the tests of the watcher are known to be
+flaky, and some tests may rely on a reload by the watcher. To be measured on the whole set of tests before the fix.
+
+**Decided with the user (2026-12-17).** Fixed apart from `CORE-F-36`, which keeps the override in the standalone server.
+
 ## Noise and fidelity found by mapping the warnings of loading a Formose project (2026-10-09)
 
 Mapped on `formod-app` (583 warnings at the start of the application, 4 of them from opening a project) and on the headless tests (the same families, hundreds of times). Fixed since: CORE-D-31 (technologies forgotten at load), CORE-D-32 (stale "not implemented yet"), and the OWL adapter ones (`openflexo-owl/KNOWN_DEFECTS.md`). What is left is below, with what was measured and what was not.

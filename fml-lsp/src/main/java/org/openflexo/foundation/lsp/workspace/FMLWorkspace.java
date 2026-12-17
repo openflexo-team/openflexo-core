@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.ServiceLoader;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -27,22 +26,18 @@ import org.eclipse.lsp4j.MessageParams;
 import org.eclipse.lsp4j.MessageType;
 import org.eclipse.lsp4j.PublishDiagnosticsParams;
 import org.eclipse.lsp4j.services.LanguageClient;
-import org.openflexo.foundation.DefaultFlexoServiceManager;
-import org.openflexo.foundation.FlexoService;
 import org.openflexo.foundation.FlexoServiceManager;
-import org.openflexo.foundation.action.FlexoUndoManager;
 import org.openflexo.foundation.fml.FMLTechnologyAdapter;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.fml.rt.FMLRTTechnologyAdapter;
-import org.openflexo.foundation.lsp.LSPService;
-import org.openflexo.foundation.resource.DefaultResourceCenterService;
 import org.openflexo.foundation.resource.DirectoryResourceCenter;
 import org.openflexo.foundation.resource.FlexoResourceCenterService;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
 
 /**
- * The view of the FML resources of a standalone language server (CORE-F-35): a service manager of its own, one resource center per
- * workspace folder of the client, and the analysis of the open documents.
+ * The view of the FML resources of a language server (CORE-F-35): one resource center per workspace folder of the client, added to the
+ * service manager given at construction (CORE-F-36: the standalone server gives a
+ * {@link org.openflexo.foundation.lsp.StandaloneFMLServiceManager}), and the analysis of the open documents.
  *
  * <ul>
  * <li>A document open in the editor is authoritative: its text replaces, in memory only, the content of its resource. Nothing is ever
@@ -68,14 +63,24 @@ public class FMLWorkspace {
 	private final Set<String> openDocuments = ConcurrentHashMap.newKeySet();
 
 	private volatile LanguageClient client;
-	private FlexoServiceManager serviceManager;
+	private final FlexoServiceManager serviceManager;
+	/** False until the workspace folders are open, and when they could not be: there is then nothing to analyse with */
+	private volatile boolean opened = false;
 	private Future<?> loading;
 
-	public FMLWorkspace() {
-		this(DEFAULT_ANALYSIS_DELAY_MS);
+	/**
+	 * @param serviceManager
+	 *            the service manager whose resources are analysed; from now on it is accessed from the model thread of this workspace only
+	 */
+	public FMLWorkspace(FlexoServiceManager serviceManager) {
+		this(serviceManager, DEFAULT_ANALYSIS_DELAY_MS);
 	}
 
-	public FMLWorkspace(long analysisDelayMs) {
+	public FMLWorkspace(FlexoServiceManager serviceManager, long analysisDelayMs) {
+		if (serviceManager == null) {
+			throw new IllegalArgumentException("An FMLWorkspace needs a service manager");
+		}
+		this.serviceManager = serviceManager;
 		this.analysisDelayMs = analysisDelayMs;
 		modelThread = Executors.newSingleThreadScheduledExecutor(runnable -> {
 			Thread thread = new Thread(runnable, "FML language server model");
@@ -89,17 +94,28 @@ public class FMLWorkspace {
 	}
 
 	/**
-	 * Create the service manager and a resource center for each folder, in the model thread: returns at once
+	 * Activate the FML technology adapters and add a resource center for each folder, in the model thread: returns at once. A folder that
+	 * cannot be opened is reported to the client and skipped: the others are analysed
 	 */
 	public void open(List<File> workspaceFolders) {
 		loading = modelThread.submit(() -> {
 			try {
-				serviceManager = createServiceManager();
+				TechnologyAdapterService technologyAdapterService = serviceManager.getTechnologyAdapterService();
+				technologyAdapterService.activateTechnologyAdapter(technologyAdapterService.getTechnologyAdapter(FMLTechnologyAdapter.class),
+						true);
+				technologyAdapterService
+						.activateTechnologyAdapter(technologyAdapterService.getTechnologyAdapter(FMLRTTechnologyAdapter.class), true);
+				opened = true;
 				FlexoResourceCenterService centerService = serviceManager.getResourceCenterService();
 				for (File folder : workspaceFolders) {
-					DirectoryResourceCenter center = DirectoryResourceCenter.instanciateNewDirectoryResourceCenter(folder, centerService);
-					centerService.addToResourceCenters(center);
-					logger.info("FML language server: resource center " + folder);
+					try {
+						DirectoryResourceCenter center = DirectoryResourceCenter.instanciateNewDirectoryResourceCenter(folder, centerService);
+						centerService.addToResourceCenters(center);
+						logger.info("FML language server: resource center " + folder);
+					} catch (Exception e) {
+						logger.log(Level.WARNING, "FML language server: cannot open the folder " + folder, e);
+						logToClient(MessageType.Error, "FML language server: cannot open the folder " + folder + ": " + e);
+					}
 				}
 			} catch (Exception e) {
 				logger.log(Level.SEVERE, "FML language server: cannot open the workspace", e);
@@ -109,46 +125,7 @@ public class FMLWorkspace {
 	}
 
 	/**
-	 * A service manager that does not register {@link LSPService}: that one would open its own socket inside this server
-	 */
-	private static FlexoServiceManager createServiceManager() {
-		FlexoServiceManager manager = new DefaultFlexoServiceManager(null, false, false) {
-			@Override
-			protected void registerAvailableServices() {
-				for (FlexoService service : ServiceLoader.load(FlexoService.class)) {
-					if (!(service instanceof LSPService)) {
-						registerService(service);
-					}
-				}
-			}
-
-			/**
-			 * Without directory watching: DefaultFlexoServiceManager ignores the flag and always watches. A watcher would reload a
-			 * resource in its own thread, outside the model thread, whenever the client saves a file
-			 */
-			@Override
-			protected FlexoResourceCenterService createResourceCenterService(boolean enableDirectoryWatching) {
-				return DefaultResourceCenterService.getNewInstance(false, false);
-			}
-		};
-		// Nothing is ever undone here: without this, every edit of every analysis would pile up in one recording that is never closed.
-		// The loading of the resource centers of the classpath, in the constructor, has already opened one: close it and drop the history
-		FlexoUndoManager undoManager = manager.getEditingContext().getUndoManager();
-		if (undoManager.getCurrentEdition() != null) {
-			// Before disabling: a disabled undo manager does not stop a recording
-			undoManager.stopRecording(undoManager.getCurrentEdition());
-		}
-		undoManager.setEnabled(false);
-		undoManager.discardAllEdits();
-		TechnologyAdapterService technologyAdapterService = manager.getTechnologyAdapterService();
-		technologyAdapterService.activateTechnologyAdapter(technologyAdapterService.getTechnologyAdapter(FMLTechnologyAdapter.class), true);
-		technologyAdapterService.activateTechnologyAdapter(technologyAdapterService.getTechnologyAdapter(FMLRTTechnologyAdapter.class),
-				true);
-		return manager;
-	}
-
-	/**
-	 * @return the service manager, once the workspace is loaded (null before)
+	 * @return the service manager whose resources are analysed
 	 */
 	public FlexoServiceManager getServiceManager() {
 		return serviceManager;
@@ -190,24 +167,31 @@ public class FMLWorkspace {
 			if (pending != null) {
 				pending.cancel(false);
 			}
-		}
-		modelThread.execute(() -> {
-			try {
-				if (serviceManager != null) {
-					CompilationUnitResource resource = findResource(uri);
-					if (resource != null) {
-						analyzer.forget(resource);
-					}
-				}
-			} catch (IOException e) {
-				logger.log(Level.WARNING, "FML language server: cannot find the resource of " + uri, e);
+			if (isClosed()) {
+				return;
 			}
-			publish(uri, Collections.emptyList());
-		});
+			// Under the lock, as in schedule(): close() cannot shut the thread down between the check and the submission
+			modelThread.execute(() -> {
+				try {
+					if (opened) {
+						CompilationUnitResource resource = findResource(uri);
+						if (resource != null) {
+							analyzer.forget(resource);
+						}
+					}
+				} catch (IOException e) {
+					logger.log(Level.WARNING, "FML language server: cannot find the resource of " + uri, e);
+				}
+				publish(uri, Collections.emptyList());
+			});
+		}
 	}
 
 	private void schedule(String uri, String text, long delayMs) {
 		synchronized (pendingAnalyses) {
+			if (isClosed()) {
+				return;
+			}
 			ScheduledFuture<?> pending = pendingAnalyses.remove(uri);
 			if (pending != null) {
 				pending.cancel(false);
@@ -227,7 +211,7 @@ public class FMLWorkspace {
 	/** Run in the model thread */
 	private void analyse(String uri, String text) {
 		try {
-			if (serviceManager == null) {
+			if (!opened) {
 				// The workspace could not be opened, or was never: nothing to analyse with
 				return;
 			}
@@ -305,6 +289,28 @@ public class FMLWorkspace {
 		if (currentClient != null) {
 			currentClient.logMessage(new MessageParams(type, message));
 		}
+	}
+
+	/**
+	 * Stop the model thread: pending analyses are dropped, and nothing is published any more. The service manager is left as it is: it
+	 * belongs to whoever gave it
+	 */
+	public void close() {
+		client = null;
+		synchronized (pendingAnalyses) {
+			for (ScheduledFuture<?> pending : pendingAnalyses.values()) {
+				pending.cancel(false);
+			}
+			pendingAnalyses.clear();
+			modelThread.shutdownNow();
+		}
+	}
+
+	/**
+	 * @return true once {@link #close()} was called
+	 */
+	public boolean isClosed() {
+		return modelThread.isShutdown();
 	}
 
 	/**

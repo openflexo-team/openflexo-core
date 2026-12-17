@@ -1,19 +1,11 @@
 package org.openflexo.foundation.lsp;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.util.concurrent.ExecutionException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.eclipse.lsp4j.jsonrpc.Launcher;
-import org.eclipse.lsp4j.launch.LSPLauncher;
-import org.eclipse.lsp4j.services.LanguageClient;
-import org.openflexo.foundation.lsp.server.FMLLanguageServer;
 import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 
 /**
@@ -27,10 +19,9 @@ import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
  * to a server already running.</li>
  * </ul>
  *
- * The process ends when the client sends {@code exit}: with the code 0 after {@code shutdown}, 1 otherwise, as the protocol requires. It
- * also ends when the client closes the connection.
- *
- * Unlike {@link LSPService}, this launcher starts no service manager.
+ * The launcher builds the service manager of a server alone in its process ({@link StandaloneFMLServiceManager}), then registers the
+ * {@link LSPService} in it with an {@link FMLWorkspace} (CORE-F-36). The process ends when the client sends {@code exit}: with the code 0
+ * after {@code shutdown}, 1 otherwise, as the protocol requires. It also ends, with 1, when the client closes the connection.
  */
 public class FMLLanguageServerLauncher {
 
@@ -42,6 +33,9 @@ public class FMLLanguageServerLauncher {
 			for (int i = 0; i < args.length; i++) {
 				if ("--port".equals(args[i]) && i + 1 < args.length) {
 					port = Integer.parseInt(args[++i]);
+					if (port < 0 || port > 65535) {
+						usage();
+					}
 				}
 				else if ("--stdio".equals(args[i])) {
 					port = null;
@@ -54,24 +48,28 @@ public class FMLLanguageServerLauncher {
 			usage();
 		}
 
+		LSPTransport transport;
 		if (port == null) {
-			// The standard output is the protocol channel: whatever else prints on it (a library, a stray System.out) goes to the
-			// standard error instead, so that it cannot corrupt a message
+			// The standard output is the protocol channel: whatever else prints on it (a library, a stray System.out, the loading of the
+			// service manager) goes to the standard error instead, so that it cannot corrupt a message
 			InputStream in = System.in;
 			OutputStream out = System.out;
 			System.setOut(new PrintStream(System.err, true));
-			run(in, out);
+			transport = LSPTransport.stdio(in, out);
 		}
 		else {
-			try (ServerSocket serverSocket = new ServerSocket(port, 1, InetAddress.getLoopbackAddress())) {
-				logger.info("FML language server waiting for a client on port " + port);
-				try (Socket socket = serverSocket.accept()) {
-					run(socket.getInputStream(), socket.getOutputStream());
-				}
-			}
+			transport = LSPTransport.socket(port);
 		}
-		// The client closed the connection without sending exit
-		System.exit(1);
+		LSPService service;
+		try {
+			service = startStandaloneServer(transport, FMLWorkspace.DEFAULT_ANALYSIS_DELAY_MS);
+		} catch (RuntimeException | Error e) {
+			// The service manager is built before the server listens (CORE-F-36): the client gets no message, only the log of the editor
+			logger.log(Level.SEVERE, "FML language server: cannot start", e);
+			System.exit(LSPService.ABNORMAL_END);
+			return;
+		}
+		System.exit(service.awaitExitCode());
 	}
 
 	private static void usage() {
@@ -79,14 +77,18 @@ public class FMLLanguageServerLauncher {
 		System.exit(2);
 	}
 
-	private static void run(InputStream in, OutputStream out) throws InterruptedException, IOException {
-		FMLLanguageServer server = new FMLLanguageServer(System::exit, new FMLWorkspace());
-		Launcher<LanguageClient> launcher = LSPLauncher.createServerLauncher(server, in, out);
-		server.connect(launcher.getRemoteProxy());
-		try {
-			launcher.startListening().get();
-		} catch (ExecutionException e) {
-			logger.warning("FML language server connection ended: " + e.getCause());
-		}
+	/**
+	 * Build the service manager of a standalone server and register in it an {@link LSPService} that analyses the FML of the client's
+	 * folders: the service starts serving its client at once, in a thread of its own
+	 *
+	 * @param analysisDelayMs
+	 *            delay between the last change of a document and its analysis
+	 * @return the service, whose {@link LSPService#awaitExitCode()} tells when and how the session ended
+	 */
+	public static LSPService startStandaloneServer(LSPTransport transport, long analysisDelayMs) {
+		StandaloneFMLServiceManager serviceManager = new StandaloneFMLServiceManager();
+		LSPService service = new LSPService(transport, new FMLWorkspace(serviceManager, analysisDelayMs));
+		serviceManager.registerService(service);
+		return service;
 	}
 }

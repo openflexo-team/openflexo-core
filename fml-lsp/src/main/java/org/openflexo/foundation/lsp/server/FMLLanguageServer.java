@@ -39,8 +39,8 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
     private volatile boolean shutdownRequested = false;
 
     /**
-     * Builds a server whose {@code exit} only ends the session: it does not end the JVM, which may host other services (the
-     * {@link org.openflexo.foundation.lsp.LSPService} case).
+     * Builds a server whose {@code exit} does nothing: it does not end the JVM, which may host other services. A server hosted by
+     * {@link org.openflexo.foundation.lsp.LSPService} gets the handler of the service, which ends the session.
      */
     public FMLLanguageServer() {
         this(exitCode -> {
