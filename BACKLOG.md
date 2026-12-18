@@ -2164,8 +2164,8 @@ image: its launcher fixes the classpath, while the client adds the bundles of th
 classpathVariable = 'FML_LSP_CLASSPATH' }`: `fml-lsp.json` is at the root of `build/install/fml-lsp` and of the `distZip` (root folder
 `fml-lsp-<version>/`), which is published with the classifier `dist` (checked in a temporary Maven repository: `fml-lsp-<v>-dist.zip`).
 The manifest lists the 77 jars as `lib/<jar>` with coordinates and SHA-256 (all checked against the zip). `bin/fml-lsp --version` prints
-`fml-lsp 3.0-SNAPSHOT`. The launch contract is in `fml-lsp/README.md`. Left: the publication by the Jenkins job of openflexo-core, with
-the plugin published again (`BUILD-F-10`).
+`fml-lsp 3.0-SNAPSHOT`. The launch contract is in `fml-lsp/README.md`. Published on 2026-12-17 by `openflexo-core-3.0` (#162, #163):
+`fml-lsp-3.0-…-dist.zip` (38.6 MB) is on Artifactory next to the jar (its snapshot number is that of the previous jar, see `BUILD-F-10`).
 
 **Acceptance criteria.** The `dist` zip of a snapshot can be fetched anonymously from maven.openflexo.org; started with the `java` and the
 options of its manifest, it answers `initialize`; `--version` prints the version of the manifest.
