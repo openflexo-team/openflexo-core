@@ -2111,7 +2111,7 @@ the server builds its classpath.
 4. **The server is embedded in the FML extension** and needs a Java 17 or later on the machine; it is published as a distribution with a
    manifest (`CORE-F-38`), from which the extension and the bundles are built (`VSCODE-F-2`).
 5. **CI/CD**: the server distribution and the bundles come from the existing Jenkins jobs through Artifactory; the extensions are built by
-   GitHub Actions in openflexo-vscode (`VSCODE-F-3`); snapshots go to downloads.openflexo.org, the Marketplace and Open VSX at the 3.0
+   a Jenkins job downstream of the adapters, `openflexo-vscode-3.0` (`VSCODE-F-3`; GitHub Actions at first, changed on 2026-12-18); snapshots go to downloads.openflexo.org, the Marketplace and Open VSX at the 3.0
    release, with versions `3.0.N` (`VSCODE-F-4`).
 6. **Order.** `CORE-F-36` first: it fixes the launch contract (main class, transport, configuration of a standalone server) before the
    extension and the manifests depend on it. `BUILD-F-10` can go in parallel. Then `CORE-F-38`, this entry's start-script variable,
