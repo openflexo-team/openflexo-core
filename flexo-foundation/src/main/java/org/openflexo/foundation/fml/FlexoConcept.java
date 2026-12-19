@@ -74,7 +74,6 @@ import org.openflexo.foundation.InvalidNameException;
 import org.openflexo.foundation.fml.FMLPrettyPrintDelegate.FragmentContext;
 import org.openflexo.foundation.fml.FlexoConceptBehaviouralFacet.FlexoConceptBehaviouralFacetImpl;
 import org.openflexo.foundation.fml.FlexoConceptStructuralFacet.FlexoConceptStructuralFacetImpl;
-import org.openflexo.foundation.fml.action.CreateFlexoBehaviour;
 import org.openflexo.foundation.fml.binding.FlexoConceptBindingModel;
 import org.openflexo.foundation.fml.editionaction.AssignationAction;
 import org.openflexo.foundation.fml.editionaction.DeleteAction;
@@ -108,12 +107,10 @@ import org.openflexo.pamela.annotations.Remover;
 import org.openflexo.pamela.annotations.Setter;
 import org.openflexo.pamela.annotations.Updater;
 import org.openflexo.pamela.undo.CompoundEdit;
-import org.openflexo.pamela.validation.FixProposal;
 import org.openflexo.pamela.validation.Validable;
 import org.openflexo.pamela.validation.ValidationError;
 import org.openflexo.pamela.validation.ValidationIssue;
 import org.openflexo.pamela.validation.ValidationRule;
-import org.openflexo.pamela.validation.ValidationWarning;
 import org.openflexo.rm.BasicResourceImpl.LocatorNotFoundException;
 import org.openflexo.rm.FileResourceImpl;
 import org.openflexo.rm.Resource;
@@ -3634,109 +3631,6 @@ public interface FlexoConcept extends FlexoConceptObject, FMLPrettyPrintable {
 			}
 			return null;
 		}
-	}
-
-	@DefineValidationRule
-	public static class NonAbstractFlexoConceptShouldHaveProperties
-			extends ValidationRule<NonAbstractFlexoConceptShouldHaveProperties, FlexoConcept> {
-		public NonAbstractFlexoConceptShouldHaveProperties() {
-			super(FlexoConcept.class, "non_abstract_flexo_concept_should_have_properties");
-		}
-
-		@Override
-		public String getFragmentContext() {
-			return FragmentContext.NAME.name();
-		}
-
-		@Override
-		public ValidationIssue<NonAbstractFlexoConceptShouldHaveProperties, FlexoConcept> applyValidation(FlexoConcept flexoConcept) {
-			if (!(flexoConcept.isAbstract()) && !(flexoConcept instanceof VirtualModel) && !(flexoConcept instanceof FlexoEvent)
-					&& !(flexoConcept instanceof FlexoException)
-					&& !(flexoConcept instanceof FlexoEnum) && !(flexoConcept instanceof FlexoEnumValue)
-					&& flexoConcept.getDeclaredProperties().size() == 0) {
-				return new ValidationWarning<>(this, flexoConcept,
-						"non_abstract_flexo_concept_($validable.name)_does_not_define_any_property");
-			}
-			return null;
-		}
-	}
-
-	@DefineValidationRule
-	public static class FlexoConceptShouldHaveFlexoBehaviours extends ValidationRule<FlexoConceptShouldHaveFlexoBehaviours, FlexoConcept> {
-		public FlexoConceptShouldHaveFlexoBehaviours() {
-			super(FlexoConcept.class, "flexo_concept_should_have_edition_scheme");
-		}
-
-		@Override
-		public String getFragmentContext() {
-			return FragmentContext.NAME.name();
-		}
-
-		@Override
-		public ValidationIssue<FlexoConceptShouldHaveFlexoBehaviours, FlexoConcept> applyValidation(FlexoConcept flexoConcept) {
-			if (!flexoConcept.isAbstract() && !(flexoConcept instanceof FlexoEnum) && !(flexoConcept instanceof FlexoEnumValue)
-					&& flexoConcept.getFlexoBehaviours().size() == 0) {
-				return new ValidationWarning<>(this, flexoConcept, "non_abstract_flexo_concept_($validable.name)_has_no_behaviours");
-			}
-			return null;
-		}
-
-	}
-
-	@DefineValidationRule
-	public static class FlexoConceptShouldHaveDeletionScheme extends ValidationRule<FlexoConceptShouldHaveDeletionScheme, FlexoConcept> {
-		public FlexoConceptShouldHaveDeletionScheme() {
-			super(FlexoConcept.class, "non_abstract_flexo_concept_should_have_deletion_scheme");
-		}
-
-		@Override
-		public String getFragmentContext() {
-			return FragmentContext.NAME.name();
-		}
-
-		@Override
-		public ValidationIssue<FlexoConceptShouldHaveDeletionScheme, FlexoConcept> applyValidation(FlexoConcept flexoConcept) {
-			if (!flexoConcept.isAbstract() && !(flexoConcept instanceof FlexoEnum) && !(flexoConcept instanceof FlexoEnumValue)
-					&& flexoConcept.getDeletionSchemes().size() == 0) {
-				CreateDefaultDeletionScheme fixProposal = new CreateDefaultDeletionScheme(flexoConcept);
-				return new ValidationWarning<>(this, flexoConcept, "non_abstract_flexo_concept_($validable.name)_has_no_deletion_scheme",
-						fixProposal);
-			}
-			return null;
-		}
-
-		protected static class CreateDefaultDeletionScheme extends FixProposal<FlexoConceptShouldHaveDeletionScheme, FlexoConcept> {
-
-			private final FlexoConcept flexoConcept;
-			private DeletionScheme newDefaultDeletionScheme;
-
-			public CreateDefaultDeletionScheme(FlexoConcept anFlexoConcept) {
-				super("create_default_deletion_scheme");
-				this.flexoConcept = anFlexoConcept;
-			}
-
-			public FlexoConcept getFlexoConcept() {
-				return flexoConcept;
-			}
-
-			public DeletionScheme getDeletionScheme() {
-				return newDefaultDeletionScheme;
-			}
-
-			@Override
-			protected void fixAction() {
-				// TODO : FD4SG was the only call to a deprecated method (added the null third parameter)
-				CreateFlexoBehaviour action = CreateFlexoBehaviour.actionType.makeNewAction(flexoConcept, null, null);
-				action.setFlexoBehaviourClass(DeletionScheme.class);
-				action.doAction();
-				// newDefaultDeletionScheme = flexoConcept.createDeletionScheme();
-				// AddIndividual action = getObject();
-				// action.setAssignation(new
-				// ViewPointDataBinding(patternRole.getPatternRoleName()));
-			}
-
-		}
-
 	}
 
 }

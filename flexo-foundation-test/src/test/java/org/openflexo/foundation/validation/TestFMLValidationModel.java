@@ -186,9 +186,8 @@ public class TestFMLValidationModel extends OpenflexoTestCase {
 		for (ValidationRule<?, ?> r : ruleSet) {
 			System.out.println("> " + r);
 		}
-		assertTrue(ruleSet.containsRuleClass(FlexoConcept.FlexoConceptShouldHaveDeletionScheme.class));
-		assertTrue(ruleSet.containsRuleClass(FlexoConcept.FlexoConceptShouldHaveFlexoBehaviours.class));
-		assertTrue(ruleSet.containsRuleClass(FlexoConcept.NonAbstractFlexoConceptShouldHaveProperties.class));
+		assertTrue(ruleSet.containsRuleClass(FlexoConcept.NonAbstractFlexoConceptMustImplementAllPropertiesAndbehaviours.class));
+		assertTrue(ruleSet.containsRuleClass(FlexoConcept.ExceptionHierarchyMustBeConsistent.class));
 	}
 
 	@Test

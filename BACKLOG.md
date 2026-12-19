@@ -2080,7 +2080,7 @@ launcher creates an `FMLLanguageServer` and an `FMLWorkspace`, and `FMLWorkspace
 - Left: the embedded mode (`LSPService` in the application, with a workspace on its service manager) is still to be designed; the
   directory-watching flag is `CORE-D-109`.
 
-### CORE-F-37 — The FML language server supports the technology adapters chosen by the user  ·  `TODO`
+### CORE-F-37 — The FML language server supports the technology adapters chosen by the user  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#165](https://github.com/openflexo-team/openflexo-core/issues/165)
 
@@ -2134,7 +2134,12 @@ other resource centers of the classpath (left open by `CORE-F-35`).
 **Acceptance criteria.** With the JSON, CSV, DocX and OWL adapters chosen, the units of `mom-challenge` are analysed without any diagnostic
 caused by a missing adapter; with none chosen, the server behaves as today.
 
-### CORE-F-38 — The FML language server is published as a distribution with a manifest  ·  `IN PROGRESS`
+**Resolution (2026-12-18).** Met on both sides. Server: `FML_LSP_CLASSPATH` in the start scripts and the list of the adapters found at
+startup (above). Delivery: one bundle per adapter, published for the 24 adapters of the workspace (`BUILD-F-10`); the VS Code extension
+builds the classpath from the adapter extensions that are installed and enabled (`VSCODE-F-1`), checked by the user in their own VS Code
+and by the end-to-end test of `openflexo-vscode-3.0` (`VSCODE-F-3`). Left apart: the versions to align between adapters (`BUILD-F-11`).
+
+### CORE-F-38 — The FML language server is published as a distribution with a manifest  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#166](https://github.com/openflexo-team/openflexo-core/issues/166)
 
@@ -2169,3 +2174,7 @@ The manifest lists the 77 jars as `lib/<jar>` with coordinates and SHA-256 (all 
 
 **Acceptance criteria.** The `dist` zip of a snapshot can be fetched anonymously from maven.openflexo.org; started with the `java` and the
 options of its manifest, it answers `initialize`; `--version` prints the version of the manifest.
+
+**Resolution (2026-12-18).** Met: `openflexo-vscode-3.0` fetches the `dist` zip of `3.0-SNAPSHOT` anonymously from Artifactory, checks
+every jar against `fml-lsp.json`, starts the server with the main class and the JVM options of the manifest, and its end-to-end test gets
+the diagnostics of the server in VS Code (builds #2 to #4, `VSCODE-F-3`).

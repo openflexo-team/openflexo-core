@@ -121,10 +121,8 @@ public class TestFMLDiagnostics {
 	@Test
 	@TestOrder(1)
 	public void correctUnitHasNoError() throws Exception {
-		List<Diagnostic> diagnostics = edit("model A {\n}\n", true);
-		assertEquals(Collections.emptyList(), errors(diagnostics));
-		// The warnings of the validation are published too, on the name of the model (line 2)
-		assertTrue(diagnostics.stream().anyMatch(d -> d.getSeverity() == DiagnosticSeverity.Warning && d.getRange().getStart().getLine() == 2));
+		// No diagnostic at all: a concept without behaviour, deletion scheme or property is no longer reported (CORE-D-108)
+		assertEquals(Collections.emptyList(), edit("model A {\n}\n", true));
 	}
 
 	@Test
@@ -191,6 +189,22 @@ public class TestFMLDiagnostics {
 		// The missing technology is a warning on the use, line 0
 		assertTrue(diagnostics.toString(), diagnostics.stream()
 				.anyMatch(d -> d.getMessage().contains("org.openflexo.ta.json.JSONModelSlot") && d.getRange().getStart().getLine() == 0));
+	}
+
+	/**
+	 * The warnings of the validation are published, at the place of their object: a role of a concept type without the recommended
+	 * 'virtualModelInstance' binding
+	 */
+	@Test
+	@TestOrder(8)
+	public void validationWarningAtItsPlace() throws Exception {
+		List<Diagnostic> diagnostics = edit("model A {\n  concept B {\n  }\n  B b;\n}\n", false);
+		assertEquals(diagnostics.toString(), Collections.emptyList(), errors(diagnostics));
+		List<Diagnostic> warnings = diagnostics.stream().filter(d -> d.getSeverity() == DiagnosticSeverity.Warning)
+				.collect(Collectors.toList());
+		assertEquals(diagnostics.toString(), 1, warnings.size());
+		assertTrue(warnings.toString(), warnings.get(0).getMessage().contains("virtualModelInstance"));
+		assertEquals(warnings.toString(), 5, warnings.get(0).getRange().getStart().getLine());
 	}
 
 	private static class RecordingClient implements LanguageClient {

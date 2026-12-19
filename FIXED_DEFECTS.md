@@ -2162,3 +2162,36 @@ each of them. VS Code and most clients send `didSave` at every save, and `didCha
 
 **Fix (2026-12-15).** The three notifications are accepted and ignored: with full synchronization the content is already known at save,
 and the server has no setting and watches no file. Test: `TestFMLLanguageServerProtocol.notificationsSentByClientsAreAccepted`.
+
+### CORE-D-108 — The FML language server publishes validation warnings that are noise in an editor  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#168](https://github.com/openflexo-team/openflexo-core/issues/168)
+
+**Symptom (seen 2026-12-16, branch 3.0).** The server publishes every warning of the validation model of the integrated editor, among
+them "has no deletion scheme" and "has no behaviours" on nearly every concept. An editor that lists all the diagnostics of a workspace
+(the Problems view of VS Code) is filled with them, and the warnings that matter are lost.
+
+**Verified.** Seen while checking phase 1 of `CORE-F-35` on the units of `TestResourceCenter/FML`.
+
+**How to reproduce.** Open in VS Code, with the extension, a unit whose concepts declare no deletion scheme: one warning per concept.
+
+**Options (not decided).** Leave these rules out of what the server publishes; publish them at the `Hint` or `Information` level; or
+review the rules themselves, which the integrated editor shows too.
+
+**Decided with the user (2026-12-17).** A defect of its own: it does not block the publication of the server or of the extension
+(`CORE-F-37`).
+
+**Decided with the user (2026-12-18).** Review the rules themselves (option 3): the rules that report a concept without behaviour, without
+deletion scheme or without property are removed. They are not mistakes of the FML, and the integrated editor showed them on nearly every
+concept too.
+
+**Cause.** Three validation rules of `FlexoConcept` (`FlexoConceptShouldHaveFlexoBehaviours`, `FlexoConceptShouldHaveDeletionScheme`,
+`NonAbstractFlexoConceptShouldHaveProperties`) warned on every non-abstract concept without behaviour, deletion scheme or property; the two
+first applied to the VirtualModel itself.
+
+**Fix (2026-12-18).** The three rules are removed, with the fix proposal "create default deletion scheme" and their dictionary entries
+(English, French, Dutch), and the unused entries of the same messages. A correct unit now publishes no diagnostic at all
+(`TestFMLDiagnostics.correctUnitHasNoError`); `TestFMLDiagnostics.validationWarningAtItsPlace` keeps a validation warning published at
+its place (the 'virtualModelInstance' binding recommended on a role). The end-to-end test of openflexo-vscode no longer relies on these
+warnings: it types a mistake in the buffer, awaits its error, removes it and awaits the diagnostics of the restored text. Removing the
+warnings revealed a listener leak of the validation reports, fixed in PAMELA (`PAMELA-D-10`).
