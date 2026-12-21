@@ -3,13 +3,21 @@ package org.openflexo.foundation.lsp.server;
 import java.io.File;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntConsumer;
 
 import org.eclipse.lsp4j.CompletionOptions;
+import org.eclipse.lsp4j.DidChangeWatchedFilesRegistrationOptions;
+import org.eclipse.lsp4j.FileSystemWatcher;
 import org.eclipse.lsp4j.InitializeParams;
 import org.eclipse.lsp4j.InitializeResult;
+import org.eclipse.lsp4j.InitializedParams;
+import org.eclipse.lsp4j.MessageParams;
+import org.eclipse.lsp4j.MessageType;
+import org.eclipse.lsp4j.Registration;
+import org.eclipse.lsp4j.RegistrationParams;
 import org.eclipse.lsp4j.ServerCapabilities;
 import org.eclipse.lsp4j.TextDocumentSyncKind;
 import org.eclipse.lsp4j.WorkspaceFolder;
@@ -66,7 +74,7 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
         this.exitHandler = exitHandler;
         this.workspace = workspace;
         this.textDocumentService = new FMLTextDocumentService(workspace);
-        this.workspaceService = new FMLWorkspaceService();
+        this.workspaceService = new FMLWorkspaceService(workspace);
     }
 
     /**
@@ -102,8 +110,43 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
         if (workspace != null) {
             workspace.open(workspaceFolders(params));
         }
+        clientWatchesFilesOnRequest = params.getCapabilities() != null && params.getCapabilities().getWorkspace() != null
+                && params.getCapabilities().getWorkspace().getDidChangeWatchedFiles() != null
+                && Boolean.TRUE.equals(params.getCapabilities().getWorkspace().getDidChangeWatchedFiles().getDynamicRegistration());
 
         return CompletableFuture.completedFuture(new InitializeResult(capabilities));
+    }
+
+    /** Whether the client accepts to watch files on the request of the server (dynamic registration) */
+    private boolean clientWatchesFilesOnRequest = false;
+
+    /** The glob of the files whose events the server asks for: the FML units (a file Foo.fml in a directory Foo.fml) */
+    public static final String WATCHED_FILES = "**/*.fml";
+
+    /**
+     * Once the client is initialized, ask it for the events of the FML units of its folders (CORE-F-35, phase 2): a unit changed,
+     * created or deleted outside the editor. A client that does not support it gets no request, and the server sees no such change.
+     */
+    @Override
+    public void initialized(InitializedParams params) {
+        if (workspace == null || client == null) {
+            return;
+        }
+        if (clientWatchesFilesOnRequest) {
+            DidChangeWatchedFilesRegistrationOptions options = new DidChangeWatchedFilesRegistrationOptions(
+                    Collections.singletonList(new FileSystemWatcher(WATCHED_FILES)));
+            client.registerCapability(new RegistrationParams(Collections.singletonList(
+                    new Registration("fml-watched-files", "workspace/didChangeWatchedFiles", options))))
+                    .exceptionally(failure -> {
+                        client.logMessage(new MessageParams(MessageType.Warning, "FML language server: the editor refused to report the"
+                                + " changes of the FML files (" + failure + "): a unit changed outside the editor is not seen"));
+                        return null;
+                    });
+        }
+        else {
+            client.logMessage(new MessageParams(MessageType.Warning, "FML language server: the editor does not report the changes of files"
+                    + " on request (dynamic registration of workspace/didChangeWatchedFiles): a unit changed outside the editor is not seen"));
+        }
     }
 
     /**

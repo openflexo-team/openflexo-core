@@ -674,6 +674,26 @@ Each changes the notification behaviour GINA relies on: to be decided and tested
 
 ---
 
+### CORE-D-111 — A resource whose file is deleted outside the application is never removed  ·  `TODO`
+
+**Symptom (found 2026-12-21, CORE-F-35 phase 2).** When the file (or the directory) of a resource is deleted outside the application, the
+resource stays in its resource center and in its repository: an FML unit deleted on the disk is still found by the units that import it,
+and a unit created again at the same place is not discovered (its resource is still there).
+
+**Verified.** By reading: `FileSystemBasedResourceCenter.fileDeleted` hands the deletion to `TechnologyAdapter.contentsDeleted`, which is
+not implemented (`// TODO`, `return false`), and keeps the file to notify it again, for ever. Found by the FML language server: a unit A that
+imports B still resolves the concepts of B after B was deleted and the server was told so (`didChangeWatchedFiles`). The application has the
+same behaviour with its directory watcher.
+
+**How to reproduce.** Load a resource center with two FML units, A importing B; delete the directory `B.fml`; call `fileDeleted` on the
+resource center (as the directory watcher does): B is still in the `VirtualModelLibrary`, and A still resolves its types.
+
+**Decided with the user (2026-12-21).** Left out of CORE-F-35 phase 2: the language server ignores the deletions until this is fixed in the
+platform.
+
+**Points of attention.** Removing a resource that other resources reference: the references must become unresolved, not keep the removed
+objects (the traps of `CORE-D-21`..`CORE-D-28`); a loaded resource that is modified in an editor when its file disappears.
+
 ## Resources: loading
 
 ### CORE-D-29 — A string addition on a binding path fails in a GINA component: `data.owner.name + ".prj"`  ·  `TODO`

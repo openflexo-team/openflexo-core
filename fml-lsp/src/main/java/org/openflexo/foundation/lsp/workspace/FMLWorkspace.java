@@ -22,6 +22,7 @@ import java.util.logging.Logger;
 
 import org.eclipse.lsp4j.Diagnostic;
 import org.eclipse.lsp4j.DiagnosticSeverity;
+import org.eclipse.lsp4j.FileEvent;
 import org.eclipse.lsp4j.MessageParams;
 import org.eclipse.lsp4j.MessageType;
 import org.eclipse.lsp4j.PublishDiagnosticsParams;
@@ -29,8 +30,10 @@ import org.eclipse.lsp4j.services.LanguageClient;
 import org.openflexo.foundation.FlexoServiceManager;
 import org.openflexo.foundation.fml.FMLTechnologyAdapter;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
+import org.openflexo.foundation.fml.parser.ParseException;
 import org.openflexo.foundation.fml.rt.FMLRTTechnologyAdapter;
 import org.openflexo.foundation.resource.DirectoryResourceCenter;
+import org.openflexo.foundation.resource.FileSystemBasedResourceCenter;
 import org.openflexo.foundation.resource.FlexoResourceCenterService;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
 
@@ -45,6 +48,10 @@ import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
  * <li>Every access to the model goes through one thread (the model is not made for concurrent access): the loading of the resource
  * centers, then each analysis, in the order they were asked for.</li>
  * <li>An analysis asked while the text keeps changing is delayed, and replaced by the next one.</li>
+ * <li>When an analysis changes the model of a unit, the other open documents are analysed again: they may import it, directly or not
+ * (CORE-F-35, phase 2).</li>
+ * <li>A closed document, and a unit changed on the disk while it is not open, get the text of the disk again; a unit created or deleted
+ * on the disk is added to its resource center (the file events the server asks the client for); a deletion is ignored (CORE-D-111).</li>
  * </ul>
  */
 public class FMLWorkspace {
@@ -61,6 +68,12 @@ public class FMLWorkspace {
 	private final Map<String, ScheduledFuture<?>> pendingAnalyses = new HashMap<>();
 	/** The documents open in the client: diagnostics are published for them only (a document closed during its analysis gets none) */
 	private final Set<String> openDocuments = ConcurrentHashMap.newKeySet();
+	/** The last text of each open document, analysed again when another unit changes */
+	private final Map<String, String> openTexts = new ConcurrentHashMap<>();
+	/** The URIs whose pending analysis must analyse the other open documents again if it changes the model (under pendingAnalyses) */
+	private final Set<String> pendingCascades = new java.util.HashSet<>();
+	/** The resource centers of the workspace folders (model thread) */
+	private final List<FileSystemBasedResourceCenter> folderCenters = new java.util.ArrayList<>();
 
 	private volatile LanguageClient client;
 	private final FlexoServiceManager serviceManager;
@@ -111,6 +124,7 @@ public class FMLWorkspace {
 					try {
 						DirectoryResourceCenter center = DirectoryResourceCenter.instanciateNewDirectoryResourceCenter(folder, centerService);
 						centerService.addToResourceCenters(center);
+						folderCenters.add(center);
 						logger.info("FML language server: resource center " + folder);
 					} catch (Exception e) {
 						logger.log(Level.WARNING, "FML language server: cannot open the folder " + folder, e);
@@ -144,25 +158,36 @@ public class FMLWorkspace {
 	 * A document was opened: analyse it at once
 	 */
 	public void documentOpened(String uri, String text) {
-		openDocuments.add(uri);
-		schedule(uri, text, 0);
+		synchronized (pendingAnalyses) {
+			openDocuments.add(uri);
+			openTexts.put(uri, text);
+		}
+		schedule(uri, text, 0, true);
 	}
 
 	/**
 	 * The text of a document changed: analyse it after a delay, unless it changes again before
 	 */
 	public void documentChanged(String uri, String text) {
-		schedule(uri, text, analysisDelayMs);
+		synchronized (pendingAnalyses) {
+			if (!openDocuments.contains(uri)) {
+				return;
+			}
+			openTexts.put(uri, text);
+		}
+		schedule(uri, text, analysisDelayMs, true);
 	}
 
 	/**
 	 * A document was closed: forget its pending analysis and its diagnostics, and release its validation report. The diagnostics are
-	 * cleared from the model thread, after any analysis already running, so that it cannot publish after them. Its resource keeps the
-	 * text of the buffer until phase 2 (CORE-F-35) brings it back to the disk.
+	 * cleared from the model thread, after any analysis already running, so that it cannot publish after them. Its unit gets the text of
+	 * the disk again, which the other open documents then see (CORE-F-35, phase 2).
 	 */
 	public void documentClosed(String uri) {
-		openDocuments.remove(uri);
 		synchronized (pendingAnalyses) {
+			openDocuments.remove(uri);
+			openTexts.remove(uri);
+			pendingCascades.remove(uri);
 			ScheduledFuture<?> pending = pendingAnalyses.remove(uri);
 			if (pending != null) {
 				pending.cancel(false);
@@ -177,6 +202,9 @@ public class FMLWorkspace {
 						CompilationUnitResource resource = findResource(uri);
 						if (resource != null) {
 							analyzer.forget(resource);
+							if (mergeDiskText(resource, toFile(uri))) {
+								analyseOpenDocumentsAgain(null);
+							}
 						}
 					}
 				} catch (IOException e) {
@@ -187,30 +215,182 @@ public class FMLWorkspace {
 		}
 	}
 
-	private void schedule(String uri, String text, long delayMs) {
+	/**
+	 * @param cascade
+	 *            whether the analysis, if it changes the model, analyses the other open documents again; an analysis that replaces a
+	 *            pending one keeps its cascade
+	 */
+	private void schedule(String uri, String text, long delayMs, boolean cascade) {
 		synchronized (pendingAnalyses) {
-			if (isClosed()) {
+			// A document closed meanwhile is not analysed: its unit has the text of the disk again (documentClosed removes it from the
+			// open documents before taking this lock)
+			if (isClosed() || !openDocuments.contains(uri)) {
 				return;
 			}
 			ScheduledFuture<?> pending = pendingAnalyses.remove(uri);
 			if (pending != null) {
 				pending.cancel(false);
 			}
+			boolean cascading = cascade || pendingCascades.remove(uri);
+			if (cascading) {
+				pendingCascades.add(uri);
+			}
 			// The task removes its own entry only: a newer analysis may have replaced it in the map meanwhile
 			ScheduledFuture<?>[] self = new ScheduledFuture<?>[1];
 			self[0] = modelThread.schedule(() -> {
 				synchronized (pendingAnalyses) {
-					pendingAnalyses.remove(uri, self[0]);
+					if (pendingAnalyses.remove(uri, self[0])) {
+						pendingCascades.remove(uri);
+					}
 				}
-				analyse(uri, text);
+				analyse(uri, text, cascading);
 			}, delayMs, TimeUnit.MILLISECONDS);
 			pendingAnalyses.put(uri, self[0]);
 		}
 	}
 
-	/** Run in the model thread */
-	private void analyse(String uri, String text) {
+	/**
+	 * Analyse again every open document but one (null for all), with the text of its buffer, after the usual delay: another unit
+	 * changed, which they may import (CORE-F-35, phase 2). These analyses do not cascade.
+	 */
+	private void analyseOpenDocumentsAgain(String except) {
+		for (String uri : openDocuments) {
+			String text = openTexts.get(uri);
+			if (text != null && !uri.equals(except)) {
+				schedule(uri, text, analysisDelayMs, false);
+			}
+		}
+	}
+
+	/**
+	 * Merge the text of the disk into the unit of a resource that is loaded, when it is not the text last merged (model thread)
+	 * 
+	 * @return true when the model changed
+	 */
+	private boolean mergeDiskText(CompilationUnitResource resource, File file) {
+		if (!resource.isLoaded() || file == null || !file.isFile()) {
+			return false;
+		}
 		try {
+			String diskText = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+			boolean changed = analyzer.isNewText(resource, diskText);
+			if (changed) {
+				analyzer.merge(resource, diskText);
+			}
+			// The unit is its file again (also when the buffer had come back to it): it is not modified
+			if (resource.isLoaded() && resource.isModified()) {
+				resource.getLoadedResourceData().clearIsModified();
+			}
+			return changed;
+		} catch (ParseException e) {
+			// The unit keeps its model; the resource knows its text does not parse
+			return false;
+		} catch (Exception e) {
+			logger.log(Level.WARNING, "FML language server: cannot merge the text of " + file, e);
+			return false;
+		}
+	}
+
+	/**
+	 * Files changed on the disk, as reported by the client (the server asks it for the events of the FML units): a unit changed and not
+	 * open gets the text of the disk, a unit created is added to its resource center, then the open documents are analysed again
+	 * (CORE-F-35, phase 2). A deletion is ignored: the platform does not remove the resource of a deleted file (CORE-D-111). Returns at
+	 * once.
+	 */
+	public void filesChanged(List<FileEvent> events) {
+		synchronized (pendingAnalyses) {
+			if (isClosed()) {
+				return;
+			}
+			modelThread.execute(() -> {
+				if (!opened) {
+					return;
+				}
+				boolean changed = false;
+				Set<CompilationUnitResource> openResources = new java.util.HashSet<>();
+				for (String uri : openDocuments) {
+					try {
+						CompilationUnitResource resource = findResource(uri);
+						if (resource != null) {
+							openResources.add(resource);
+						}
+					} catch (IOException e) {
+						logger.log(Level.FINE, "FML language server: no resource for " + uri, e);
+					}
+				}
+				for (FileEvent event : events) {
+					try {
+						changed |= fileChanged(event, openResources);
+					} catch (Exception e) {
+						logger.log(Level.WARNING, "FML language server: cannot handle the change of " + event.getUri(), e);
+					}
+				}
+				if (changed) {
+					analyseOpenDocumentsAgain(null);
+				}
+			});
+		}
+	}
+
+	/** Model thread; returns true when a unit was changed or added */
+	private boolean fileChanged(FileEvent event, Set<CompilationUnitResource> openResources) throws IOException {
+		File file = toFile(event.getUri());
+		if (file == null) {
+			return false;
+		}
+		// The event may be about the file Foo.fml or about its directory Foo.fml (the file of a unit is named after its directory); a
+		// file Foo.fml that is not in a directory Foo.fml is no unit
+		File unitFile = file.isDirectory() ? new File(file, file.getName()) : file;
+		if (unitFile.getParentFile() == null || !unitFile.getName().equals(unitFile.getParentFile().getName())) {
+			return false;
+		}
+		CompilationUnitResource resource = findResource(unitFile.toURI().toString());
+		switch (event.getType()) {
+			case Changed:
+				// An open document: its buffer is authoritative
+				return resource != null && !openResources.contains(resource) && mergeDiskText(resource, unitFile);
+			case Created:
+				if (resource != null) {
+					// A unit replaced on the disk (deleted then created, as git or a copy do): the deletion was ignored (CORE-D-111),
+					// the resource is still there; its new text is a change
+					return !openResources.contains(resource) && mergeDiskText(resource, unitFile);
+				}
+				FileSystemBasedResourceCenter center = folderCenterOf(unitFile.getParentFile());
+				if (center == null) {
+					return false;
+				}
+				center.fileAdded(unitFile.getParentFile());
+				return true;
+			case Deleted:
+				// Ignored: the platform does not remove the resource of a file deleted outside the application (CORE-D-111)
+				return false;
+			default:
+				return false;
+		}
+	}
+
+	/** The resource center of a workspace folder that contains supplied file, the deepest one */
+	private FileSystemBasedResourceCenter folderCenterOf(File file) throws IOException {
+		FileSystemBasedResourceCenter found = null;
+		String path = file.getCanonicalPath();
+		int foundLength = -1;
+		for (FileSystemBasedResourceCenter center : folderCenters) {
+			String root = center.getRootDirectory().getCanonicalPath();
+			if ((path.equals(root) || path.startsWith(root + File.separator)) && root.length() > foundLength) {
+				found = center;
+				foundLength = root.length();
+			}
+		}
+		return found;
+	}
+
+	/** Run in the model thread */
+	private void analyse(String uri, String text, boolean cascade) {
+		try {
+			if (!openDocuments.contains(uri)) {
+				// Closed after this analysis was scheduled: its unit has, or will have, the text of the disk
+				return;
+			}
 			if (!opened) {
 				// The workspace could not be opened, or was never: nothing to analyse with
 				return;
@@ -222,12 +402,18 @@ public class FMLWorkspace {
 				publish(uri, Collections.emptyList());
 				return;
 			}
-			if (!resource.isLoaded()) {
+			if (!resource.isLoaded() || !analyzer.knowsText(resource)) {
+				// Loaded now, or already loaded through the import of another unit: its model is the text of the disk
 				analyzer.setLoadedText(resource, readFile(uri));
 			}
+			boolean newText = analyzer.isNewText(resource, text);
 			List<Diagnostic> diagnostics = analyzer.analyse(resource, text);
 			if (openDocuments.contains(uri)) {
 				publish(uri, diagnostics);
+			}
+			// A text that parsed is now the text last merged: the model changed, the units that import it may have other diagnostics
+			if (cascade && newText && !analyzer.isNewText(resource, text)) {
+				analyseOpenDocumentsAgain(uri);
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();

@@ -73,10 +73,44 @@ public class FMLDocumentAnalyzer {
 	}
 
 	/**
+	 * @return true when supplied text is not the one the unit of the resource was last merged with: merging it changes the model, and
+	 *         the units that import it may then have other diagnostics (CORE-F-35, phase 2)
+	 */
+	public boolean isNewText(CompilationUnitResource resource, String text) {
+		return !text.equals(lastMergedText.get(resource));
+	}
+
+	/**
+	 * @return true when the text the unit of the resource was loaded from, or last merged with, is known
+	 */
+	public boolean knowsText(CompilationUnitResource resource) {
+		return lastMergedText.containsKey(resource);
+	}
+
+	/**
 	 * Analyse a text as the new content of a resource, and return its diagnostics
 	 */
 	public List<Diagnostic> analyse(CompilationUnitResource resource, String text) throws InterruptedException {
 		TextPositions positions = new TextPositions(text);
+		try {
+			merge(resource, text);
+		} catch (ParseException e) {
+			List<Diagnostic> syntaxError = new ArrayList<>();
+			syntaxError.add(diagnostic(positions.rangeOfToken(e.getLine(), e.getPosition(), e.getLength()), e.getMessage(),
+					DiagnosticSeverity.Error));
+			return syntaxError;
+		}
+		return diagnostics(resource, resource.getCompilationUnit(), positions);
+	}
+
+	/**
+	 * Merge a text into the unit of a resource, through the chain of the editor, without validating it: for the text of the disk, when a
+	 * document is closed or its file changed outside the editor (CORE-F-35, phase 2)
+	 * 
+	 * @throws ParseException
+	 *             when the text does not parse: the unit is left as it was, and the resource knows its text does not parse
+	 */
+	public void merge(CompilationUnitResource resource, String text) throws ParseException {
 		FMLCompilationUnit existing = resource.getCompilationUnit();
 
 		FMLCompilationUnit parsed;
@@ -85,10 +119,7 @@ public class FMLDocumentAnalyzer {
 		} catch (ParseException e) {
 			// As the editor does: the resource knows its text does not parse
 			resource.setUnparseableContents(text);
-			List<Diagnostic> syntaxError = new ArrayList<>();
-			syntaxError.add(diagnostic(positions.rangeOfToken(e.getLine(), e.getPosition(), e.getLength()), e.getMessage(),
-					DiagnosticSeverity.Error));
-			return syntaxError;
+			throw e;
 		} catch (IOException e) {
 			// The text is in memory: no I/O can fail
 			throw new IllegalStateException(e);
@@ -110,8 +141,6 @@ public class FMLDocumentAnalyzer {
 			existing.revalidateAllBindings();
 		}
 		lastMergedText.put(resource, text);
-
-		return diagnostics(resource, existing, positions);
 	}
 
 	private List<Diagnostic> diagnostics(CompilationUnitResource resource, FMLCompilationUnit unit, TextPositions positions)

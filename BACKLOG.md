@@ -2017,6 +2017,44 @@ given by the setting `fml.server.path` over stdio, colours FML with a TextMate g
 has a command to restart the server. Checked in VS Code 1.105 with an isolated profile: the diagnostics of an open unit appear in the
 editor and in the Problems view, and the server ends with the window.
 
+**Decided with the user (2026-12-21) — phase 2.**
+1. **Dependents.** After an analysis that changed the model of a unit (its text differs from the text last merged), the other open documents
+   are analysed again with the text of their buffer, after the usual delay: simple, and right for an indirect dependency too (C imports B
+   which imports A). An analysis caused by another one does not cause any.
+2. **`didClose` merges the text of the disk** into the unit, through the same chain, without publishing anything, then the open documents are
+   analysed again. The resource is not unloaded (the traps of `CORE-D-21`..`CORE-D-28`).
+3. **The server asks the client for the file events itself** (dynamic registration of `workspace/didChangeWatchedFiles`, when the client
+   supports it), so that every client gets them (VS Code, Emacs/eglot) without a change of the extension.
+4. **FML units only** (`**/*.fml`). A unit changed on the disk and not open: its text is merged if it is loaded; open: ignored, the buffer
+   is authoritative. Created: `fileAdded` of its resource center. Then the open documents are analysed again. Deleted: ignored, since the
+   platform never removes the resource of a file deleted outside the application (`CORE-D-111`, left out of phase 2 with the user,
+   2026-12-21).
+5. **Left out of phase 2**: the imports added by `manageImports` (not written back to the buffer), the copies under `build/` or `bin/`
+   (same URIs), the resource centers of the classpath.
+
+**Progress (2026-12-21) — phase 2 done.** In `fml-lsp`: `FMLWorkspace` keeps the last text of each open document and, after an analysis
+whose text was new and parsed, analyses the other open documents again (those analyses do not cascade; a pending analysis replaced by
+another keeps its cascade); `documentClosed` merges the text of the disk (`FMLDocumentAnalyzer.merge`, the chain without validation) and
+the unit is no longer modified; `filesChanged` handles the file events: a unit changed, or created again while its resource is still there
+(a replacement by git or a copy), and not open, gets the text of the disk; a new unit goes to `fileAdded` of the deepest folder resource
+center; a deletion is ignored (`CORE-D-111`). `FMLLanguageServer.initialized` registers `**/*.fml` when the client allows dynamic
+registration, and tells the client otherwise. A unit loaded through the import of another records the text of the disk as its last text,
+so that opening it does not mark it modified. Analyses are scheduled for open documents only (a document closed during a cascade is not
+analysed again with its old buffer).
+- Tests: `TestFMLDependentUnits` (A imports B and types a role with its concept `Item`): registration; an edit of the buffer of B, closing B
+  unsaved (and not left modified), a change of the file of B, B replaced on the disk, a unit C created on the disk, each seen in the
+  diagnostics of A; C, loaded through the import of A, is not modified when it is opened. 34 tests of `fml-lsp`, all green.
+- Checked in VS Code 1.151 (isolated profile, local server): A follows an edit of the buffer of B and its undo, then a change of the file of
+  B closed (VS Code accepts the registration and reports the events); no `.metadata` written.
+- Reviewed (`openflexo-reviewer`); fixed after it: a unit replaced on the disk was never seen, a unit closed unsaved stayed modified, a
+  document closed during a cascade could get its old buffer back, a file `Foo.fml` outside a directory `Foo.fml` was taken for a unit, a
+  client without dynamic registration was not told, the open units were looked up again for each event.
+- A role typed with a concept that the imported unit no longer has is not an error in FML: its type stays undefined, and only the warning
+  "FlexoConceptInstanceRole should have a type" says so.
+- Not done: a deleted unit (`CORE-D-111`); a directory reported before its file is written is looked up again only at the next event inside it;
+  with a client that reports no file event, a unit changed on the disk after it was loaded through an import takes that disk text as its
+  last text when it is opened (the change is then merged without marking it modified nor analysing the others again).
+
 ### CORE-F-36 — The language server gets its service manager instead of creating it; `LSPService` becomes the one entry point, opt-in  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#164](https://github.com/openflexo-team/openflexo-core/issues/164)
