@@ -93,11 +93,20 @@ public abstract class DefaultResourceCenterService extends FlexoServiceImpl impl
 	 * @return
 	 */
 	public static FlexoResourceCenterService getNewInstance(boolean enableDirectoryWatching, boolean isDev) {
+		return getNewInstance(enableDirectoryWatching, true, isDev);
+	}
+
+	/**
+	 * A new service, whose resource centers write their {@code .metadata} files or not ({@link #isMetaDataWritingEnabled()}): set before
+	 * the resource centers of the classpath are loaded
+	 */
+	public static FlexoResourceCenterService getNewInstance(boolean enableDirectoryWatching, boolean enableMetaDataWriting, boolean isDev) {
 		try {
 			PamelaModelFactory factory = new PamelaModelFactory(FlexoResourceCenterService.class);
 			factory.setImplementingClassForInterface(DefaultResourceCenterService.class, FlexoResourceCenterService.class);
 			DefaultResourceCenterService returned = (DefaultResourceCenterService) factory.newInstance(FlexoResourceCenterService.class);
 			returned.setDirectoryWatchingEnabled(enableDirectoryWatching);
+			returned.setMetaDataWritingEnabled(enableMetaDataWriting);
 			returned.setDevMode(isDev);
 			returned.loadAvailableRCFromClassPath();
 			return returned;

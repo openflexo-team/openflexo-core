@@ -66,6 +66,7 @@ public interface FlexoResourceCenterService extends FlexoService, AccessibleProx
 
 	public static final String RESOURCE_CENTERS = "resourceCenters";
 	public static final String DIRECTORY_WATCHING_ENABLED = "directoryWatchingEnabled";
+	public static final String METADATA_WRITING_ENABLED = "metaDataWritingEnabled";
 
 	public FlexoResourceCenter<?> getFlexoResourceCenter(String baseURI);
 
@@ -86,6 +87,16 @@ public interface FlexoResourceCenterService extends FlexoService, AccessibleProx
 
 	@Setter(DIRECTORY_WATCHING_ENABLED)
 	public void setDirectoryWatchingEnabled(boolean enable);
+
+	/**
+	 * Whether the resource centers of the file system write the {@code .metadata} files that cache what they know of their resources. The
+	 * FML language server reads them but writes none: it must not add files to the folders of the user (CORE-D-107)
+	 */
+	@Getter(value = METADATA_WRITING_ENABLED, defaultValue = "true", isTransient = true)
+	public boolean isMetaDataWritingEnabled();
+
+	@Setter(METADATA_WRITING_ENABLED)
+	public void setMetaDataWritingEnabled(boolean enable);
 
 	/**
 	 * Save all locations for registered resource centers on disk

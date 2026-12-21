@@ -170,6 +170,12 @@ public class TestFMLDiagnostics {
 		assertEquals(Collections.emptyList(), errors(edit("model A {\n  String name;\n}\n", false)));
 		// The server never saves: the file still holds the text it had before the edits of the buffer
 		assertEquals(TEXT_ON_DISK, new String(Files.readAllBytes(unitFile.toPath()), StandardCharsets.UTF_8));
+		// Nor does it add any file to the folder of the user: no .metadata (CORE-D-107)
+		File workspaceDir = unitFile.getParentFile().getParentFile();
+		try (java.util.stream.Stream<Path> files = Files.walk(workspaceDir.toPath())) {
+			assertEquals(Collections.emptyList(),
+					files.filter(f -> f.getFileName().toString().equals(".metadata")).collect(Collectors.toList()));
+		}
 	}
 
 	/**

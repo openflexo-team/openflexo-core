@@ -191,7 +191,42 @@ public interface FileSystemBasedResourceCenter extends FlexoResourceCenter<File>
 
 		// private File rootDirectory;
 		private FlexoResourceCenterService rcService;
-		private final FileSystemMetaDataManager fsMetaDataManager = new FileSystemMetaDataManager();
+		// Writes the .metadata files only when the resource center service allows it (CORE-D-107): otherwise the metadata are kept in memory
+		private final FileSystemMetaDataManager fsMetaDataManager = new FileSystemMetaDataManager() {
+
+			// Without writing, when the metadata of each file were last set in memory: the date that a saved .metadata file would have,
+			// which the technology adapters compare with the date of the file to know whether their cache is up to date
+			private final Map<File, Long> setInMemory = new java.util.concurrent.ConcurrentHashMap<>();
+
+			@Override
+			public void setProperty(String key, String value, File f, boolean save) {
+				boolean writing = isMetaDataWritingEnabled();
+				super.setProperty(key, value, f, save && writing);
+				if (!writing && f != null) {
+					setInMemory.put(f, System.currentTimeMillis());
+				}
+			}
+
+			@Override
+			public void saveMetaDataProperties(File f) {
+				if (isMetaDataWritingEnabled()) {
+					super.saveMetaDataProperties(f);
+				}
+				else if (f != null) {
+					setInMemory.put(f, System.currentTimeMillis());
+				}
+			}
+
+			@Override
+			public long metaDataLastModified(File f) {
+				Long inMemory = isMetaDataWritingEnabled() || f == null ? null : setInMemory.get(f);
+				return inMemory != null ? inMemory : super.metaDataLastModified(f);
+			}
+		};
+
+		private boolean isMetaDataWritingEnabled() {
+			return getFlexoResourceCenterService() == null || getFlexoResourceCenterService().isMetaDataWritingEnabled();
+		}
 
 		private final Map<TechnologyAdapter<?>, HashMap<Class<? extends ResourceRepository<?, File>>, ResourceRepository<?, File>>> repositories = new HashMap<>();
 

@@ -2163,6 +2163,43 @@ each of them. VS Code and most clients send `didSave` at every save, and `didCha
 **Fix (2026-12-15).** The three notifications are accepted and ignored: with full synchronization the content is already known at save,
 and the server has no setting and watches no file. Test: `TestFMLLanguageServerProtocol.notificationsSentByClientsAreAccepted`.
 
+### CORE-D-107 — The FML language server writes `.metadata` files into the folders of the user  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#167](https://github.com/openflexo-team/openflexo-core/issues/167)
+
+**Symptom (seen 2026-12-16, branch 3.0).** The standalone server (`bin/fml-lsp`, `CORE-F-35`) never saves a unit, but each folder of the
+editor's workspace becomes a `DirectoryResourceCenter`, which writes `.metadata` files next to the units it finds. Opening a folder in VS
+Code or Emacs therefore adds files to the user's tree (and to the working copy of a git repository).
+
+**Verified.** Seen while checking phase 1 of `CORE-F-35` with the installed `bin/fml-lsp` over stdio, on a copy of the 129 units of
+`TestResourceCenter/FML`.
+
+**How to reproduce.** Copy a folder of FML units without any `.metadata`, start the server on it (VS Code with the extension, or the
+JSON-RPC client), open a unit: `.metadata` files appear in the folder.
+
+**Decided with the user (2026-12-17).** A defect of its own: it does not block the publication of the server or of the extension
+(`CORE-F-37`).
+
+**Decided with the user (2026-12-21).** The server writes no `.metadata` at all (rather than writing them in the storage of the editor).
+
+**Cause.** A `FileSystemBasedResourceCenter` caches what it computes of each resource (URI, name, version, used technologies, concepts,
+dependencies, last modification) in a `.metadata` file of each folder, through its `FileSystemMetaDataManager`, and writes its default base
+URI in the `.metadata` of its root folder. Nothing could turn that writing off.
+
+**Fix (2026-12-21).** `FlexoResourceCenterService` has a property `metaDataWritingEnabled` (true by default), given at construction by
+`DefaultResourceCenterService.getNewInstance(watching, metaDataWriting, dev)` before the resource centers of the classpath are loaded. When it
+is false, the metadata manager of a file-system resource center keeps what it computes in memory and saves nothing; the `.metadata` files
+already there are still read (the server needs no write to use them). It also keeps, per file, when its metadata were last set in memory,
+and gives that date as `metaDataLastModified`: the XML, EMF, Rhapsody and B adapters compare it with the date of the file to know whether
+their cache is up to date, and would otherwise read their files again at each request (found by the review). The property is transient: the
+service is never serialized. `StandaloneFMLServiceManager` creates its service with it off.
+Tests: `TestMetaDataWriting` (flexo-foundation-test: no `.metadata` without writing, the date in memory makes the cache up to date until
+the file changes; a `.metadata` with writing); `TestFMLDiagnostics.correctedUnitHasNoErrorAndTheDiskIsUntouched` checks that the workspace
+folder holds no `.metadata` (it fails with the writing on). Checked with the installed `bin/fml-lsp`, without any `.metadata` at the start:
+on a copy of the 129 units of `TestResourceCenter/FML`, and on a copy of the test resource centers of the XML and EMF adapters with their
+bundles (`TestOtawa.fml` and `TestEMF1.fml` opened, analysed without any diagnostic): no file at all written in the folders. Not changed:
+fml-cli, which still writes `.metadata` in the folders it opens.
+
 ### CORE-D-108 — The FML language server publishes validation warnings that are noise in an editor  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#168](https://github.com/openflexo-team/openflexo-core/issues/168)
