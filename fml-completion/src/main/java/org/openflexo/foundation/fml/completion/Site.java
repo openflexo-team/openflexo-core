@@ -23,6 +23,10 @@ public enum Site {
 	BINDING_MEMBER,
 	/** After an at sign: the name of an annotation */
 	ANNOTATION_NAME,
+	/** Where a type is written, primitive ones included: the arguments of a behaviour */
+	TYPE,
+	/** Where a reference type is written (a concept, a model, a Java class): after {@code extends}, {@code new}, {@code throws}, {@code catch (}, {@code select} */
+	REFERENCE_TYPE,
 	/** Nothing is known to be valid here (a comment, a string, a place that is not analysed yet): no proposal */
 	NONE
 }

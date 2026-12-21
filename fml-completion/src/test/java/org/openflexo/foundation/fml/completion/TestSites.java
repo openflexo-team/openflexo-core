@@ -31,7 +31,7 @@ public class TestSites {
 		assertSite(Site.INHERITANCE_CLAUSE, "model A |");
 		assertSite(Site.INHERITANCE_CLAUSE, "public abstract model A |");
 		assertSite(Site.NONE, "model |");
-		assertSite(Site.NONE, "model A extends |");
+		assertSite(Site.REFERENCE_TYPE, "model A extends |");
 	}
 
 	@Test

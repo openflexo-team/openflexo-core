@@ -2370,6 +2370,13 @@ be reused by the server.
   caret (locals, arguments, properties of the concept and of what contains it, `this`, `container`...), innermost scope first, a hidden name once;
   `parameters` is proposed struck out (spec 7.2.1). A behaviour of the same instance is not proposed bare: it does not resolve (spec 7.4), and
   `this.` proposes it.
+- Slice 5, the types (`TypeContributor`, sites `TYPE` and `REFERENCE_TYPE`): the typing space of the unit (spec 4.8), where a type is written. At
+  the start of a member and of a statement (a property, a local variable), in the arguments of a behaviour, a type may be primitive; after
+  `extends`, `new`, `throws`, `catch (` and `select` it is a reference type (`unique` is proposed after `select`). The names are those of the unit
+  (its model, its contained models, its concepts nested at any depth), of the units it imports (loaded ones, transitively), the Java types it
+  imports, its `typedef`s and named imports, the language types and, where accepted, the primitive types (`void` only as the type a member
+  begins with). A nested concept says where it is declared (`Box$Part`), one of another unit says which (`B$Item`); the unit's own concepts come
+  first, then the imported ones, the aliases, and last the keywords.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
@@ -2380,7 +2387,8 @@ be reused by the server.
   trigger (no contributor yet). Fixed afterwards: the scope after an unfinished line earlier in the file (the lookup by names, above). Also open: a local declared after the caret is visible (the binding
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
-- Not done: the other contributors that read the unit (types, the arguments of a call, annotations, `select … where`), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
+- Not done: the other contributors that read the unit (the arguments of a call, annotations, `select … where`, the types of the technology
+  adapters declared with `use`, a Java type the unit does not import, with its import added), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
   localization of the texts of the proposals, the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
 
 **Related.** `UI-F-5` (completion of the integrated editor; this entry replaces its architecture question); `CORE-F-20` (lambdas) and

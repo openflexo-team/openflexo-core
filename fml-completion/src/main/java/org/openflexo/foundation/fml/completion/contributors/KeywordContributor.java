@@ -37,7 +37,7 @@ public class KeywordContributor implements CompletionContributor {
 	@Override
 	public Set<Site> sites() {
 		return Set.of(Site.UNIT_TOP_LEVEL, Site.IMPORT, Site.USE_DECLARATION, Site.DECLARATION_BODY, Site.INHERITANCE_CLAUSE,
-				Site.STATEMENT, Site.EXPRESSION);
+				Site.STATEMENT, Site.EXPRESSION, Site.REFERENCE_TYPE);
 	}
 
 	@Override
@@ -71,6 +71,12 @@ public class KeywordContributor implements CompletionContributor {
 				break;
 			case EXPRESSION:
 				expression(context, out);
+				break;
+			case REFERENCE_TYPE:
+				if ("select".equals(context.lastToken())) {
+					// select unique? Type from ...
+					out.add("unique");
+				}
 				break;
 			default:
 				break;
@@ -134,11 +140,6 @@ public class KeywordContributor implements CompletionContributor {
 	}
 
 	private static void expression(CompletionContext context, List<String> out) {
-		if ("select".equals(context.lastToken())) {
-			// select unique? Type from ...
-			out.add("unique");
-			return;
-		}
 		out.add("new");
 		out.add("super");
 		if (context.isActionAllowed()) {

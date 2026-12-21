@@ -201,6 +201,23 @@ public class TestFMLCompletionRequest {
 	}
 
 	@Test
+	public void typesWhereATypeIsWritten() throws Exception {
+		// The arguments of a behaviour: a type, the concept of an imported unit included
+		String typed = A_TEXT.replace("  int total;\n", "  int total;\n  public int sub(|\n");
+		int caret = typed.indexOf('|');
+		String text = typed.replace("|", "");
+		remote.getTextDocumentService().didChange(new DidChangeTextDocumentParams(new VersionedTextDocumentIdentifier(aUri, ++version),
+				List.of(new TextDocumentContentChangeEvent(text))));
+		String upTo = text.substring(0, caret);
+		List<CompletionItem> items = complete(aUri, (int) upTo.chars().filter(c -> c == '\n').count(), caret - (upTo.lastIndexOf('\n') + 1));
+		assertTrue(labels(items).toString(), labels(items).containsAll(List.of("Item", "A", "int", "String")));
+		assertEquals(CompletionItemKind.Class, find(items, "Item").getKind());
+		assertEquals("B$Item", find(items, "Item").getDetail());
+		assertFalse(labels(items).contains("if"));
+		assertFalse(labels(items).contains("void"));
+	}
+
+	@Test
 	public void nothingFollowsADotThatDoesNotResolve() throws Exception {
 		assertTrue(completeAfterTyping("    return nothingLikeThis.|\n").isEmpty());
 	}

@@ -29,6 +29,11 @@ public final class CompletionContext {
 		this.lexical = lexical;
 	}
 
+	/** @return the unit of the last good parse, or null when the request has none */
+	public org.openflexo.foundation.fml.FMLCompilationUnit unit() {
+		return request.unit();
+	}
+
 	public CompletionRequest request() {
 		return request;
 	}

@@ -65,6 +65,21 @@ final class ContextAnalyzer {
 
 	/** After {@code model} or {@code concept} and its name: the extends clause; anything else of a header is not analysed */
 	private static Site declarationHeaderSite(List<String> st, String keyword, LexicalContext lx) {
+		String last = st.isEmpty() ? null : st.get(st.size() - 1);
+		if (lx.qualifier == null) {
+			boolean listSeparator = ",".equals(last);
+			if (st.contains("extends") && ("extends".equals(last) || listSeparator && !st.contains("(") && !st.contains("throws"))) {
+				return Site.REFERENCE_TYPE;
+			}
+			if (st.contains("throws") && ("throws".equals(last) || listSeparator)) {
+				return Site.REFERENCE_TYPE;
+			}
+			// The arguments of a behaviour: required? type name, ...
+			if (lx.parenDepth == 1 && st.contains("(") && !st.contains("with") && !st.contains("listen")
+					&& ("(".equals(last) || listSeparator || "required".equals(last))) {
+				return Site.TYPE;
+			}
+		}
 		if (lx.qualifier == null && ("model".equals(keyword) || "concept".equals(keyword)) && declarationTokens(st) == 2
 				&& isName(st.get(st.size() - 1))) {
 			return Site.INHERITANCE_CLAUSE;
@@ -87,10 +102,24 @@ final class ContextAnalyzer {
 	}
 
 	private static Site blockSite(LexicalContext lx, List<String> st, String keyword) {
+		if (lx.qualifier == null && isReferenceTypePlace(lx, st)) {
+			return Site.REFERENCE_TYPE;
+		}
 		if (lx.parenDepth > 0 || keyword != null && !isStatementStart(st)) {
 			return lx.qualifier != null ? Site.BINDING_MEMBER : Site.EXPRESSION;
 		}
 		return lx.qualifier != null ? Site.BINDING_MEMBER : Site.STATEMENT;
+	}
+
+	/** After {@code new}, {@code catch (} and {@code select} (with its {@code unique}): a reference type is expected */
+	private static boolean isReferenceTypePlace(LexicalContext lx, List<String> st) {
+		if (st.isEmpty()) {
+			return false;
+		}
+		String last = st.get(st.size() - 1);
+		String beforeLast = st.size() > 1 ? st.get(st.size() - 2) : null;
+		return "new".equals(last) || "select".equals(last) || "unique".equals(last) && "select".equals(beforeLast)
+				|| lx.parenDepth == 1 && "(".equals(last) && "catch".equals(beforeLast);
 	}
 
 	/** The statement so far is empty, an {@code else}, or the header of an {@code if}/{@code while}/{@code for} that is closed */

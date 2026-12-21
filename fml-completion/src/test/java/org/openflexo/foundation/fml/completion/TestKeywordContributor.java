@@ -3,14 +3,22 @@ package org.openflexo.foundation.fml.completion;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.openflexo.foundation.fml.completion.CompletionTestSupport.labels;
 
 import java.util.List;
 
 import org.junit.Test;
 import org.openflexo.foundation.fml.FMLKeywords;
+import org.openflexo.foundation.fml.completion.contributors.KeywordContributor;
 
 public class TestKeywordContributor {
+
+	/** Only the keywords: the other contributors have their own tests */
+	private static final FMLCompletionEngine ENGINE = new FMLCompletionEngine(List.of(new KeywordContributor()));
+
+	private static List<String> labels(String textWithCaret) {
+		return ENGINE.complete(CompletionTestSupport.request(textWithCaret)).items().stream().map(FMLCompletion::label)
+				.collect(java.util.stream.Collectors.toList());
+	}
 
 	@Test
 	public void headerGroupsKeepTheirOrder() {
@@ -90,6 +98,7 @@ public class TestKeywordContributor {
 		assertFalse(labels("model A { foo() { x == | } }").contains("select"));
 		assertTrue(labels("model A { foo() { x = | } }").contains("new"));
 		assertEquals(List.of("unique"), labels("model A { foo() { x = select | } }"));
+		assertFalse(labels("model A { foo() { x = select | } }").contains("new"));
 	}
 
 	@Test

@@ -1,3 +1,4 @@
 org.openflexo.foundation.fml.completion.contributors.KeywordContributor
 org.openflexo.foundation.fml.completion.contributors.BindingMemberContributor
 org.openflexo.foundation.fml.completion.contributors.RootBindingContributor
+org.openflexo.foundation.fml.completion.contributors.TypeContributor
