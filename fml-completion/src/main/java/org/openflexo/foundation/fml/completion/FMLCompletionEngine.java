@@ -70,7 +70,7 @@ public class FMLCompletionEngine {
 		};
 		for (CompletionContributor contributor : contributors) {
 			if (sink.isCancelled()) {
-				return CompletionResult.EMPTY;
+				return new CompletionResult(List.of(), false, context.site());
 			}
 			if (contributor.sites().contains(context.site())) {
 				try {
@@ -81,10 +81,10 @@ public class FMLCompletionEngine {
 				}
 			}
 		}
-		return rank(context.prefix(), new ArrayList<>(proposals.values()));
+		return rank(context.site(), context.prefix(), new ArrayList<>(proposals.values()));
 	}
 
-	private CompletionResult rank(String prefix, List<FMLCompletion> candidates) {
+	private CompletionResult rank(Site site, String prefix, List<FMLCompletion> candidates) {
 		List<Scored> kept = new ArrayList<>();
 		for (FMLCompletion c : candidates) {
 			double bonus = matchBonus(prefix, c.matchText());
@@ -98,7 +98,7 @@ public class FMLCompletionEngine {
 		for (Scored s : kept.subList(0, Math.min(kept.size(), maxItems))) {
 			items.add(s.completion);
 		}
-		return new CompletionResult(items, incomplete);
+		return new CompletionResult(items, incomplete, site);
 	}
 
 	/**

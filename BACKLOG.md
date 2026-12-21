@@ -2377,6 +2377,21 @@ be reused by the server.
   imports, its `typedef`s and named imports, the language types and, where accepted, the primitive types (`void` only as the type a member
   begins with). A nested concept says where it is declared (`Box$Part`), one of another unit says which (`B$Item`); the unit's own concepts come
   first, then the imported ones, the aliases, and last the keywords.
+- Slice 6, the integrated editor adapter (`UI-F-5`, package `rstasupport` of `fml-technologyadapter-ui`): the editor completes through the engine.
+  `CompletionResult` carries the `Site`, so that the editor adds, by the kind of place the caret is in, what the engine does not know yet: the `use`
+  declarations, the model slots and roles of a declaration, the Java classes of an import and the templates (a template replaces the keyword
+  it begins with). The proposals are `EngineCompletion` (plain text) and `EngineTemplateCompletion` (a call whose arguments are places to fill in,
+  in the template syntax of RSyntaxTextArea), with an icon by kind and a documentation computed when the window is shown. The position-based
+  context of the editor and its path-element and variable completion classes are removed. Open: the Java-source leftovers of
+  `FMLSourceCompletionProvider` (static members, local variables, jars) and the classes only they use are still there; the texts of the proposals
+  are not localized yet; the editor replaces the typed prefix only, not the end of the word after the caret.
+- Review of slice 6 (2026-12-21): fixed a call chosen after a dot that deleted its receiver (`first.des` became `describe(...)`), and the order of
+  the engine, which RSyntaxTextArea sorted away (the rank of a proposal is now its relevance). To decide: the Java classes of the JRE are no longer
+  proposed outside an `import` (they would come with their import added); the types of an imported unit are proposed transitively, as the
+  resolution of the unit does today, whereas the spec (4.8) names the units the unit imports; the icons are one per kind, not those of the
+  technology adapters' roles; the engine of the editor is built once, from the class loader of `fml-completion`, so a contributor shipped in a
+  technology adapter jar is not found; `org.openflexo:fml-completion` is declared by coordinates in `fml-technologyadapter-ui` (no helper in the
+  build plugin), and a build of `openflexo-ui` alone needs the snapshot published.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
