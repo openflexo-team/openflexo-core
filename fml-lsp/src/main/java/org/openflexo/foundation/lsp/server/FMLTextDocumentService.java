@@ -57,7 +57,7 @@ public class FMLTextDocumentService implements TextDocumentService{
     // (written by the notification thread of lsp4j, read by the providers: a concurrent map)
     private Map<String, String> documents = new ConcurrentHashMap<>();
     														
-    private CompletionProvider completionProvider = new CompletionProvider();
+    private final CompletionProvider completionProvider;
     private HoverProvider hoverProvider = new HoverProvider();
     private RenameProvider renameProvider = new RenameProvider();
     
@@ -71,6 +71,7 @@ public class FMLTextDocumentService implements TextDocumentService{
 
     public FMLTextDocumentService(FMLWorkspace workspace){
         this.workspace = workspace;
+        this.completionProvider = new CompletionProvider(workspace);
     }
     
     /**
@@ -102,7 +103,15 @@ public class FMLTextDocumentService implements TextDocumentService{
 
     @Override
     public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(CompletionParams params) {
-    	return completionProvider.provide(params); 
+    	return completionProvider.provide(params, documents);
+    }
+
+    /**
+     * The documentation of a proposal (CORE-F-42), read from the model when the client shows it
+     */
+    @Override
+    public CompletableFuture<CompletionItem> resolveCompletionItem(CompletionItem unresolved) {
+        return completionProvider.resolve(unresolved);
     }
     
 

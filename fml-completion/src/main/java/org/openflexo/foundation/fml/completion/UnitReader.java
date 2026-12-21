@@ -51,7 +51,9 @@ final class UnitReader {
 		int row = 1;
 		int lineStart = 0;
 		for (int i = 0; i < position; i++) {
-			if (parsed.charAt(i) == '\n') {
+			// The line breaks of RawSource: \r\n, \r or \n
+			char c = parsed.charAt(i);
+			if (c == '\n' || c == '\r' && (i + 1 >= parsed.length() || parsed.charAt(i + 1) != '\n')) {
 				row++;
 				lineStart = i + 1;
 			}
@@ -91,7 +93,13 @@ final class UnitReader {
 			return null;
 		}
 		DataBinding<?> binding = new DataBinding<>(expression, disconnected);
-		return binding.isValid() ? binding.getAnalyzedType() : null;
+		try {
+			return binding.isValid() ? binding.getAnalyzedType() : null;
+		} finally {
+			// A binding listens to the binding model of its owner, and to its variables: left alone, each completion would leave listeners on
+			// the model
+			binding.delete();
+		}
 	}
 
 	static Bindable disconnectedFrom(Bindable context) {

@@ -1,0 +1,247 @@
+package org.openflexo.foundation.lsp;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import org.eclipse.lsp4j.CompletionItem;
+import org.eclipse.lsp4j.CompletionOptions;
+import org.eclipse.lsp4j.InitializeResult;
+import org.eclipse.lsp4j.CompletionItemKind;
+import org.eclipse.lsp4j.CompletionList;
+import org.eclipse.lsp4j.CompletionParams;
+import org.eclipse.lsp4j.DefinitionParams;
+import org.eclipse.lsp4j.DidChangeTextDocumentParams;
+import org.eclipse.lsp4j.DidOpenTextDocumentParams;
+import org.eclipse.lsp4j.DocumentSymbol;
+import org.eclipse.lsp4j.DocumentSymbolParams;
+import org.eclipse.lsp4j.Hover;
+import org.eclipse.lsp4j.HoverParams;
+import org.eclipse.lsp4j.InitializeParams;
+import org.eclipse.lsp4j.InsertTextFormat;
+import org.eclipse.lsp4j.Location;
+import org.eclipse.lsp4j.MessageActionItem;
+import org.eclipse.lsp4j.MessageParams;
+import org.eclipse.lsp4j.Position;
+import org.eclipse.lsp4j.PublishDiagnosticsParams;
+import org.eclipse.lsp4j.Range;
+import org.eclipse.lsp4j.ShowMessageRequestParams;
+import org.eclipse.lsp4j.SymbolInformation;
+import org.eclipse.lsp4j.SymbolKind;
+import org.eclipse.lsp4j.TextDocumentContentChangeEvent;
+import org.eclipse.lsp4j.TextDocumentIdentifier;
+import org.eclipse.lsp4j.TextDocumentItem;
+import org.eclipse.lsp4j.VersionedTextDocumentIdentifier;
+import org.eclipse.lsp4j.WorkspaceFolder;
+import org.eclipse.lsp4j.jsonrpc.Launcher;
+import org.eclipse.lsp4j.jsonrpc.messages.Either;
+import org.eclipse.lsp4j.launch.LSPLauncher;
+import org.eclipse.lsp4j.services.LanguageClient;
+import org.eclipse.lsp4j.services.LanguageServer;
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
+
+/**
+ * CORE-F-42: completion through the protocol, from the engine of {@code fml-completion}. The buffer is edited the way an editor does while
+ * the user types: a text that does not parse, completed from the unit of the last text that did.
+ */
+public class TestFMLCompletionRequest {
+
+	private static final String B_URI = "http://openflexo.org/test/lsp/completion/B.fml";
+	static final String B_TEXT = "@URI(\"" + B_URI + "\")\n@Version(\"0.1\")\nmodel B {\n  concept Item {\n    @Description(\"How many items\")\n    int count;\n    String label;\n"
+			+ "    public int twice() {\n      return count * 2;\n    }\n    public String describe(String prefix, int times) {\n      return prefix;\n    }\n  }\n}\n";
+	static final String A_HEAD = "use org.openflexo.foundation.fml.rt.FMLRTModelSlot as FMLRT;\n\nimport [\"" + B_URI + "\"];\n\n"
+			+ "@URI(\"http://openflexo.org/test/lsp/completion/A.fml\")\n@Version(\"0.1\")\nmodel A {\n  Item item with ConceptInstance();\n"
+			+ "  int total;\n  public int compute() {\n";
+	static final String A_TAIL = "  }\n}\n";
+	static final String A_TEXT = A_HEAD + "    return item.twice();\n" + A_TAIL;
+
+	private static String aUri;
+	private static LanguageServer remote;
+	private static int version = 1;
+	private static final LinkedBlockingQueue<PublishDiagnosticsParams> published = new LinkedBlockingQueue<>();
+
+	@BeforeClass
+	public static void startServer() throws Exception {
+		Path workspaceDir = Files.createTempDirectory("fml-lsp-completion");
+		aUri = write(workspaceDir.toFile(), "A", A_TEXT).toURI().toString();
+		String bUri = write(workspaceDir.toFile(), "B", B_TEXT).toURI().toString();
+
+		PipedInputStream serverIn = new PipedInputStream();
+		PipedOutputStream clientOut = new PipedOutputStream(serverIn);
+		PipedInputStream clientIn = new PipedInputStream();
+		PipedOutputStream serverOut = new PipedOutputStream(clientIn);
+		LSPService service = FMLLanguageServerLauncher.startStandaloneServer(LSPTransport.stdio(serverIn, serverOut), 0);
+		FMLWorkspace workspace = service.getWorkspace();
+		Launcher<LanguageServer> clientLauncher = LSPLauncher.createClientLauncher(new RecordingClient(), clientIn, clientOut);
+		remote = clientLauncher.getRemoteProxy();
+		clientLauncher.startListening();
+		InitializeParams params = new InitializeParams();
+		params.setWorkspaceFolders(Collections.singletonList(new WorkspaceFolder(workspaceDir.toUri().toString(), "workspace")));
+		InitializeResult initialized = remote.initialize(params).get(10, TimeUnit.SECONDS);
+		CompletionOptions options = initialized.getCapabilities().getCompletionProvider();
+		assertTrue(options.getTriggerCharacters().contains("."));
+		assertTrue(options.getResolveProvider());
+		workspace.waitLoaded(60, TimeUnit.SECONDS);
+		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(bUri, "fml", 1, B_TEXT)));
+		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(aUri, "fml", 1, A_TEXT)));
+	}
+
+	private static File write(File workspaceDir, String name, String text) throws Exception {
+		File dir = new File(workspaceDir, name + ".fml");
+		dir.mkdirs();
+		File file = new File(dir, name + ".fml");
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		return file;
+	}
+
+	/** The text of A with the statements of compute() replaced, as the editor sends it while typing */
+	private static void type(String statements) {
+		TextDocumentContentChangeEvent change = new TextDocumentContentChangeEvent(A_HEAD + statements + A_TAIL);
+		remote.getTextDocumentService()
+				.didChange(new DidChangeTextDocumentParams(new VersionedTextDocumentIdentifier(aUri, ++version), List.of(change)));
+	}
+
+	/** Completes at the caret of {@code statements}, written in the body of compute() */
+	private static List<CompletionItem> completeAfterTyping(String statementsWithCaret) throws Exception {
+		type(statementsWithCaret.replace("|", ""));
+		int before = statementsWithCaret.indexOf('|');
+		String upToCaret = statementsWithCaret.substring(0, before);
+		int line = A_HEAD.split("\n", -1).length - 1 + (int) upToCaret.chars().filter(c -> c == '\n').count();
+		int character = upToCaret.length() - (upToCaret.lastIndexOf('\n') + 1);
+		return complete(aUri, line, character);
+	}
+
+	private static List<CompletionItem> complete(String uri, int line, int character) throws Exception {
+		Either<List<CompletionItem>, CompletionList> answer = remote.getTextDocumentService()
+				.completion(new CompletionParams(new TextDocumentIdentifier(uri), new Position(line, character))).get(60, TimeUnit.SECONDS);
+		return answer.isLeft() ? answer.getLeft() : answer.getRight().getItems();
+	}
+
+	private static List<String> labels(List<CompletionItem> items) {
+		return items.stream().map(CompletionItem::getLabel).collect(Collectors.toList());
+	}
+
+	private static CompletionItem find(List<CompletionItem> items, String label) {
+		return items.stream().filter(i -> i.getLabel().equals(label)).findFirst().orElse(null);
+	}
+
+	@Test
+	public void membersAfterADotOnATextThatDoesNotParse() throws Exception {
+		List<CompletionItem> items = completeAfterTyping("    return item.|\n");
+		assertTrue(labels(items).toString(), labels(items).containsAll(List.of("count", "label", "twice", "describe")));
+		CompletionItem count = find(items, "count");
+		assertEquals(CompletionItemKind.Property, count.getKind());
+		assertEquals("int", count.getDetail());
+		CompletionItem describe = find(items, "describe");
+		assertEquals(CompletionItemKind.Method, describe.getKind());
+		assertEquals("(String prefix, int times) : String", describe.getDetail());
+		// A call is a snippet: the arguments are places to fill in, the caret ends after the closing parenthesis
+		assertEquals(InsertTextFormat.Snippet, describe.getInsertTextFormat());
+		assertEquals("describe(${1:prefix}, ${2:times})$0", describe.getTextEdit().getNewText());
+		assertEquals(InsertTextFormat.PlainText, count.getInsertTextFormat());
+		assertEquals("count", count.getTextEdit().getNewText());
+		// The edit is at the caret: nothing typed after the dot
+		int caretLine = A_HEAD.split("\n", -1).length - 1;
+		assertEquals(new Range(new Position(caretLine, 16), new Position(caretLine, 16)), count.getTextEdit().getRange());
+		// The answer is ordered: the protocol sorts by sortText
+		List<String> sortTexts = items.stream().map(CompletionItem::getSortText).collect(Collectors.toList());
+		assertEquals(sortTexts.stream().sorted().collect(Collectors.toList()), sortTexts);
+		assertEquals(sortTexts.size(), sortTexts.stream().distinct().count());
+	}
+
+	@Test
+	public void theTypedPrefixIsReplaced() throws Exception {
+		List<CompletionItem> items = completeAfterTyping("    return item.tw|\n");
+		assertEquals(List.of("twice"), labels(items));
+		int caretLine = A_HEAD.split("\n", -1).length - 1;
+		assertEquals(new Range(new Position(caretLine, 16), new Position(caretLine, 18)), items.get(0).getTextEdit().getRange());
+	}
+
+	@Test
+	public void keywordsOfTheStatementTheCaretIsIn() throws Exception {
+		List<CompletionItem> items = completeAfterTyping("    |\n");
+		assertTrue(labels(items).toString(), labels(items).containsAll(List.of("if", "while", "return", "select")));
+		assertFalse(labels(items).contains("concept"));
+		assertEquals(CompletionItemKind.Keyword, find(items, "if").getKind());
+		assertFalse(labels(items).contains("else"));
+	}
+
+	@Test
+	public void nothingFollowsADotThatDoesNotResolve() throws Exception {
+		assertTrue(completeAfterTyping("    return nothingLikeThis.|\n").isEmpty());
+	}
+
+	@Test
+	public void aDocumentOfTheWorkspaceThatWasNeverParsedIsCompletedFromItsText() throws Exception {
+		// Not a unit of the workspace: the engine reads the text alone
+		String uri = "untitled:Other.fml";
+		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(uri, "fml", 1, "use org.foo.Bar \n")));
+		List<CompletionItem> items = complete(uri, 0, "use org.foo.Bar ".length());
+		assertEquals(List.of("as"), labels(items));
+	}
+
+	@Test
+	public void resolveReadsTheDescriptionFromTheModel() throws Exception {
+		List<CompletionItem> items = completeAfterTyping("    return item.|\n");
+		CompletionItem count = find(items, "count");
+		// Not computed with the answer: the client asks for it when it shows the item
+		assertNull(count.getDocumentation());
+		assertNotNull(count.getData());
+		CompletionItem resolved = remote.getTextDocumentService().resolveCompletionItem(count).get(60, TimeUnit.SECONDS);
+		assertEquals("How many items", resolved.getDocumentation().getRight().getValue());
+		// An item of a former answer is no longer resolvable: it comes back as it was
+		completeAfterTyping("    return item.|\n");
+		CompletionItem stale = remote.getTextDocumentService().resolveCompletionItem(count).get(60, TimeUnit.SECONDS);
+		assertEquals("count", stale.getLabel());
+	}
+
+	@Test
+	public void resolveKeepsAnItemWithoutDocumentation() throws Exception {
+		CompletionItem keyword = find(completeAfterTyping("    |\n"), "if");
+		CompletionItem resolved = remote.getTextDocumentService().resolveCompletionItem(keyword).get(60, TimeUnit.SECONDS);
+		assertEquals("if", resolved.getLabel());
+		assertNull(resolved.getDocumentation());
+	}
+
+	/** A client that ignores what the server sends it */
+	private static class RecordingClient implements LanguageClient {
+		@Override
+		public void telemetryEvent(Object object) {
+		}
+
+		@Override
+		public void publishDiagnostics(PublishDiagnosticsParams diagnostics) {
+			published.add(diagnostics);
+		}
+
+		@Override
+		public void showMessage(MessageParams messageParams) {
+		}
+
+		@Override
+		public CompletableFuture<MessageActionItem> showMessageRequest(ShowMessageRequestParams requestParams) {
+			return CompletableFuture.completedFuture(null);
+		}
+
+		@Override
+		public void logMessage(MessageParams message) {
+		}
+	}
+}

@@ -23,6 +23,7 @@ public final class LexicalContext {
 	final String qualifier;
 	final int qualifierStart;
 	final boolean afterAt;
+	final boolean afterDot;
 	final boolean nonCode;
 	final List<BraceKind> braces;
 	final List<String> statement;
@@ -31,13 +32,14 @@ public final class LexicalContext {
 	final String lastEndedStatementKeyword;
 	final List<String> topLevelKeywords;
 
-	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean nonCode, List<BraceKind> braces,
+	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, List<BraceKind> braces,
 			List<String> statement, int parenDepth, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
 		this.prefix = prefix;
 		this.replaceRange = replaceRange;
 		this.qualifier = qualifier;
 		this.qualifierStart = qualifierStart;
 		this.afterAt = afterAt;
+		this.afterDot = afterDot;
 		this.nonCode = nonCode;
 		this.braces = List.copyOf(braces);
 		this.statement = List.copyOf(statement);

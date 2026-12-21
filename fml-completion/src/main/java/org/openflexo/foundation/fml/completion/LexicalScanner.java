@@ -79,8 +79,11 @@ final class LexicalScanner {
 				i++;
 			}
 			else if (c == '/' && i + 1 < codeEnd && text.charAt(i + 1) == '/') {
-				int eol = text.indexOf('\n', i);
-				if (eol < 0 || eol >= codeEnd) {
+				int eol = i;
+				while (eol < text.length() && text.charAt(eol) != '\n' && text.charAt(eol) != '\r') {
+					eol++;
+				}
+				if (eol >= codeEnd) {
 					nonCode = true;
 					break;
 				}
@@ -191,7 +194,8 @@ final class LexicalScanner {
 		List<BraceKind> braces = new ArrayList<>();
 		String lastEnded = stack.isEmpty() ? lastEndedTop : stack.peek().lastEndedKeyword;
 		stack.descendingIterator().forEachRemaining(f -> braces.add(f.kind));
-		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt, nonCode, braces, statement, paren, square,
+		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt,
+				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, braces, statement, paren, square,
 				lastEnded, topLevel);
 	}
 
@@ -238,7 +242,7 @@ final class LexicalScanner {
 			else if (c == quote) {
 				return i + 1;
 			}
-			else if (c == '\n') {
+			else if (c == '\n' || c == '\r') {
 				return -1;
 			}
 			else {

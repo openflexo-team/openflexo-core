@@ -105,7 +105,9 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
 
         capabilities.setTextDocumentSync(TextDocumentSyncKind.Full); // Full document synchronization
         
-        capabilities.setCompletionProvider(new CompletionOptions()); // Completion support
+        // Completion support (CORE-F-42): the dot opens a member; the documentation is resolved on demand
+        CompletionOptions completionOptions = new CompletionOptions(true, java.util.Arrays.asList("."));
+        capabilities.setCompletionProvider(completionOptions);
         
         capabilities.setHoverProvider(true);                         // Hover support
         

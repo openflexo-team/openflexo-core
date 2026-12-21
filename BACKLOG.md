@@ -2347,12 +2347,38 @@ be reused by the server.
 2. Split of the records: this entry for the engine, `UI-F-5` for the editor adapter and the cases of the editor, which depend on it.
 3. Incomplete text: last good parse plus a lexical scan (a placeholder identifier and a re-parse stays an option if the scan is not enough).
 
-**Progress (2026-12-21).** Slice 1 is in the module `fml-completion`: the neutral API (`CompletionRequest`, `CompletionContext`, `Site`,
-`CompletionContributor`, `FMLCompletion`, `Insertion`/`Segment`, `CompletionResult`), `FMLCompletionEngine` (ranking by prefix and relevance, cap,
-cancellation, a failing contributor isolated), the lexical scanner that finds the `Site` of a text that does not parse, and `KeywordContributor`
-(the keywords valid at the caret, from the grammar: order of the header groups, modifiers, `extends`, `else`/`catch`/`finally`, edition actions
-only where an action is accepted). Not done: the contributors that read the unit (members after a dot, types, behaviours, annotations,
-`select … where`), the `Site`s they need, the front ends (language server, editor), documentation, snippets, automatic import, localization.
+**Progress (2026-12-21).**
+- Slice 1, in the module `fml-completion`: the neutral API (`CompletionRequest`, `CompletionContext`, `Site`, `CompletionContributor`,
+  `FMLCompletion`, `Insertion`/`Segment`, `CompletionResult`), `FMLCompletionEngine` (ranking by prefix and relevance, cap, cancellation, a failing
+  contributor isolated), the lexical scanner that finds the `Site` of a text that does not parse, and `KeywordContributor` (the keywords valid
+  at the caret, from the grammar).
+- Slice 2, members after a dot (`BindingMemberContributor`): the context reads the unit of the last good parse (`UnitReader`). The caret is looked
+  up in the nodes at the start of the expression being completed, where the typed text and the parsed text still agree; the object found gives the
+  `Bindable` (the control graph of the body of a behaviour when the caret is between its braces, so that the local variables are seen). The qualifier is
+  typed with a `DataBinding` on a bindable disconnected from the model, as the editor does, and the members come from the binding factory:
+  properties and behaviours of FML concepts first, then the fields and methods of Java types; a method is inserted as a template
+  (`greet(who, times)`).
+- Slice 3, the language server adapter (`fml-lsp`, package `completion` and `CompletionProvider`): `textDocument/completion` runs the engine in
+  the model thread from the unit as last merged and the text of the buffer (`FMLWorkspace.queryForCompletion`, which, unlike `query`, answers
+  when the buffer does not parse); a document the workspace cannot answer for is completed from its text alone. The items carry a text edit over
+  the word at the caret, a snippet for a call, a kind, a detail and a sort order; the documentation is read from the model by
+  `completionItem/resolve` (only for the last answer). Trigger characters `.` and `@`. The previous list of every keyword and the hard-coded
+  `concept` snippet are gone (the snippet is to come back as a localized snippet contributor).
+- Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
+  the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
+  (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
+  (`String.coder()`): not filtered yet.
+- Review of slices 2 and 3 (2026-12-21): fixed a listener leak (each `DataBinding` built on the qualifier is now deleted), keywords proposed after
+  a dot that follows a literal or a space, `\r` line breaks, the analysis forced at each completion (a completion no longer runs the pending
+  analysis, so it no longer publishes the diagnostics of a half-typed line), the buffer used for the ranges (the one the client saw), the `@`
+  trigger (no contributor yet). Open: the scope after an unfinished line **earlier** in the file: the caret is looked up where the typed and the
+  parsed texts first differ, so a second edit lower down can land in another concept or behaviour (wrong or empty list); a lookup by the names of
+  the enclosing declarations, read from the text, would not depend on positions. Also open: a local declared after the caret is visible (the binding
+  model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
+  drops the futures of the queued requests (as `query` already did).
+- Not done: the other contributors that read the unit (types, behaviours and their arguments, annotations, `select … where`, the variables and
+  properties visible with no qualifier), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
+  localization of the texts of the proposals, the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
 
 **Related.** `UI-F-5` (completion of the integrated editor; this entry replaces its architecture question); `CORE-F-20` (lambdas) and
 `CORE-F-21` (anonymous element of `where`), which add sites to complete; `CORE-F-35` (the workspace and `FMLDocumentQuery` the server adapter

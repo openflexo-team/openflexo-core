@@ -2,6 +2,8 @@ dependencies {
   // openflexo dep
   implementation project(':flexo-foundation')
   api project(':fml-parser')
+  // The completion engine (CORE-F-42): this module only adapts it to the protocol
+  implementation project(':fml-completion')
   // CompilationUnitResourceImpl, loaded by reflection by CompilationUnitResourceFactory (CORE-F-35)
   runtimeOnly project(':flexo-foundation-rm')
 

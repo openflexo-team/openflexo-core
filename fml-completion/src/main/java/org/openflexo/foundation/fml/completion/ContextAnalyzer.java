@@ -21,6 +21,10 @@ final class ContextAnalyzer {
 		if (lx.nonCode || lx.squareDepth > 0) {
 			return Site.NONE;
 		}
+		if (lx.afterDot && lx.qualifier == null) {
+			// A dot after something that is not a path (a literal, a space): no member is known to follow it
+			return Site.NONE;
+		}
 		if (lx.afterAt) {
 			return Site.ANNOTATION_NAME;
 		}

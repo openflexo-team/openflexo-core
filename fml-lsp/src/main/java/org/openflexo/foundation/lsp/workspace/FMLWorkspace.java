@@ -19,6 +19,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -395,6 +396,21 @@ public class FMLWorkspace {
 	 * function fails (logged).
 	 */
 	public <T> CompletableFuture<T> query(String uri, Function<FMLDocumentQuery, T> function) {
+		return query(uri, false, function);
+	}
+
+	/**
+	 * Answer a completion request (CORE-F-42): as {@link #query}, but also when the buffer does not parse, and without running the analysis
+	 * still pending (it would be run, and its diagnostics published, at each keystroke that asks for a completion). A completion is asked while the
+	 * text is being typed, so the buffer is most often not the text the unit was last merged with: the function gets both
+	 * ({@link FMLDocumentQuery#getText()} and {@link FMLDocumentQuery#getBufferText()}) and reads the context where they agree.
+	 */
+	public <T> CompletableFuture<T> queryForCompletion(String uri, Function<FMLDocumentQuery, T> function) {
+		return query(uri, true, function);
+	}
+
+	/** Run a computation in the model thread (the documentation of a proposal is read from the model); the future gets null if it fails */
+	public <T> CompletableFuture<T> supplyInModelThread(Supplier<T> supplier) {
 		CompletableFuture<T> result = new CompletableFuture<>();
 		synchronized (pendingAnalyses) {
 			if (isClosed()) {
@@ -403,8 +419,29 @@ public class FMLWorkspace {
 			}
 			modelThread.execute(() -> {
 				try {
-					runPendingAnalysis(uri);
-					result.complete(opened ? answer(uri, function) : null);
+					result.complete(supplier.get());
+				} catch (Exception e) {
+					logger.log(Level.WARNING, "FML language server: a computation in the model thread failed", e);
+					result.complete(null);
+				}
+			});
+		}
+		return result;
+	}
+
+	private <T> CompletableFuture<T> query(String uri, boolean allowStaleBuffer, Function<FMLDocumentQuery, T> function) {
+		CompletableFuture<T> result = new CompletableFuture<>();
+		synchronized (pendingAnalyses) {
+			if (isClosed()) {
+				result.complete(null);
+				return result;
+			}
+			modelThread.execute(() -> {
+				try {
+					if (!allowStaleBuffer) {
+						runPendingAnalysis(uri);
+					}
+					result.complete(opened ? answer(uri, allowStaleBuffer, function) : null);
 				} catch (Exception e) {
 					logger.log(Level.WARNING, "FML language server: request on " + uri + " failed", e);
 					result.complete(null);
@@ -431,7 +468,7 @@ public class FMLWorkspace {
 		}
 	}
 
-	private <T> T answer(String uri, Function<FMLDocumentQuery, T> function) throws IOException {
+	private <T> T answer(String uri, boolean allowStaleBuffer, Function<FMLDocumentQuery, T> function) throws IOException {
 		CompilationUnitResource resource = findResource(uri);
 		if (resource == null || !resource.isLoaded()) {
 			return null;
@@ -441,12 +478,12 @@ public class FMLWorkspace {
 		// A buffer that does not parse: the model is that of an older text, whose positions are not those the client shows. Nothing is
 		// answered rather than a wrong place
 		String buffer = openTexts.get(uri);
-		if (unit == null || text == null || (buffer != null && !buffer.equals(text))
+		if (unit == null || text == null || (!allowStaleBuffer && buffer != null && !buffer.equals(text))
 				|| !(unit.getPrettyPrintDelegate() instanceof FMLObjectNode)) {
 			return null;
 		}
 		return function.apply(new FMLDocumentQuery(uri, resource, unit, (FMLObjectNode<?, ?, ?>) unit.getPrettyPrintDelegate(), text,
-				this::textOf, this::uriOf));
+				buffer != null ? buffer : text, this::textOf, this::uriOf));
 	}
 
 	/**

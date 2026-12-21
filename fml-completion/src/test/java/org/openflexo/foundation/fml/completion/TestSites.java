@@ -1,6 +1,7 @@
 package org.openflexo.foundation.fml.completion;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.openflexo.foundation.fml.completion.CompletionTestSupport.context;
 
 import org.junit.Test;
@@ -60,6 +61,21 @@ public class TestSites {
 		assertSite(Site.BINDING_MEMBER, "model A { foo() { this.| } }");
 		assertSite(Site.BINDING_MEMBER, "model A { foo() { a.b.c| } }".replace("c|", "|"));
 		assertSite(Site.BINDING_MEMBER, "model A { foo() { x = a.b(1).fo| } }");
+	}
+
+	@Test
+	public void aDotAfterSomethingThatIsNotAPathProposesNothing() {
+		assertSite(Site.NONE, "model A { foo() { x = \"a\".| } }");
+		assertSite(Site.NONE, "model A { foo() { x = a .| } }");
+		assertSite(Site.NONE, "model A { foo() { .| } }");
+		assertTrue(CompletionTestSupport.labels("model A { foo() { x = \"a\".| } }").isEmpty());
+	}
+
+	@Test
+	public void lineBreaksAreOfAnyKind() {
+		assertSite(Site.BINDING_MEMBER, "model A {\r  void f() {\r    // c\r    x.|");
+		assertSite(Site.BINDING_MEMBER, "model A {\r\n  void f() {\r\n    // c\r\n    x.|");
+		assertSite(Site.STATEMENT, "model A {\r  void f() {\r    x = \"a\";\r    |");
 	}
 
 	@Test
