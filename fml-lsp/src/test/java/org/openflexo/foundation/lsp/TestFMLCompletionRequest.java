@@ -179,7 +179,7 @@ public class TestFMLCompletionRequest {
 		List<CompletionItem> items = completeAfterTyping("    |\n");
 		assertTrue(labels(items).toString(), labels(items).containsAll(List.of("if", "while", "return", "select")));
 		assertFalse(labels(items).contains("concept"));
-		assertEquals(CompletionItemKind.Keyword, find(items, "if").getKind());
+		assertEquals(CompletionItemKind.Keyword, items.stream().filter(i -> i.getLabel().equals("if") && i.getKind() == CompletionItemKind.Keyword).findFirst().get().getKind());
 		assertFalse(labels(items).contains("else"));
 	}
 
@@ -218,6 +218,30 @@ public class TestFMLCompletionRequest {
 	}
 
 	@Test
+	public void templatesAreSnippetsWithTheirCodeAsDocumentation() throws Exception {
+		List<CompletionItem> items = completeAfterTyping("    |\n");
+		// The keyword and the templates of the same word are all proposed: the client tells them by their kind and their detail
+		List<CompletionItem> ifs = items.stream().filter(i -> i.getLabel().equals("if")).collect(Collectors.toList());
+		assertEquals(3, ifs.size());
+		CompletionItem ifThen = ifs.stream().filter(i -> i.getKind() == CompletionItemKind.Snippet && i.getInsertTextFormat() == InsertTextFormat.Snippet
+				&& !i.getTextEdit().getNewText().contains("else")).findFirst().get();
+		assertEquals("if (${1:condition}) {\n\t$0\n}", ifThen.getTextEdit().getNewText());
+		assertEquals("If-then conditional", ifThen.getDetail());
+		// A loop over a collection that is visible: only its variable is left to choose
+		CompletionItem loop = items.stream().filter(i -> i.getTextEdit() != null && i.getTextEdit().getNewText().startsWith("for (${1:")
+				&& i.getTextEdit().getNewText().contains(" : ")).findFirst().get();
+		assertEquals(CompletionItemKind.Snippet, loop.getKind());
+		// Its documentation is its code, shown as such
+		CompletionItem resolved = remote.getTextDocumentService().resolveCompletionItem(ifThen).get(60, TimeUnit.SECONDS);
+		assertEquals("```fml\nif (condition) {\n\t\n}\n```", resolved.getDocumentation().getRight().getValue());
+		// The declarations are templates too, where a member begins
+		type("    return 1;\n");
+		int line = A_HEAD.split("\n", -1).length - 3;
+		List<CompletionItem> members = complete(aUri, line, 2);
+		assertTrue(labels(members).toString(), labels(members).contains("action_scheme()"));
+	}
+
+	@Test
 	public void nothingFollowsADotThatDoesNotResolve() throws Exception {
 		assertTrue(completeAfterTyping("    return nothingLikeThis.|\n").isEmpty());
 	}
@@ -248,7 +272,8 @@ public class TestFMLCompletionRequest {
 
 	@Test
 	public void resolveKeepsAnItemWithoutDocumentation() throws Exception {
-		CompletionItem keyword = find(completeAfterTyping("    |\n"), "if");
+		CompletionItem keyword = completeAfterTyping("    |\n").stream()
+				.filter(i -> i.getLabel().equals("if") && i.getKind() == CompletionItemKind.Keyword).findFirst().get();
 		CompletionItem resolved = remote.getTextDocumentService().resolveCompletionItem(keyword).get(60, TimeUnit.SECONDS);
 		assertEquals("if", resolved.getLabel());
 		assertNull(resolved.getDocumentation());

@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import org.eclipse.lsp4j.CompletionItem;
+import org.eclipse.lsp4j.CompletionItemKind;
 import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.CompletionParams;
 import org.eclipse.lsp4j.MarkupContent;
@@ -106,7 +107,9 @@ public class CompletionProvider {
 				: CompletableFuture.supplyAsync(supplier);
 		return text.thenApply(markdown -> {
 			if (markdown != null && !markdown.isBlank()) {
-				item.setDocumentation(new MarkupContent(MarkupKind.MARKDOWN, markdown));
+				// A template shows its code
+				String shown = item.getKind() == CompletionItemKind.Snippet ? "```fml\n" + markdown + "\n```" : markdown;
+				item.setDocumentation(new MarkupContent(MarkupKind.MARKDOWN, shown));
 			}
 			return item;
 		});

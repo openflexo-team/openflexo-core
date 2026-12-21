@@ -2392,6 +2392,15 @@ be reused by the server.
   technology adapters' roles; the engine of the editor is built once, from the class loader of `fml-completion`, so a contributor shipped in a
   technology adapter jar is not found; `org.openflexo:fml-completion` is declared by coordinates in `fml-technologyadapter-ui` (no helper in the
   build plugin), and a build of `openflexo-ui` alone needs the snapshot published.
+- Slice 7, the templates (`TemplateContributor`, kind `SNIPPET`): the skeletons of the editor are now the engine's, so that the language server (VS Code)
+  has them too. Where a member begins: `concept`, `event`, `enum`, `action_scheme()`, `create()`, `create::…()`, `delete()`, `delete::…()`; where a
+  statement begins: `log`, `for` (over an ordered collection, with an iterator), `if`, `if … else`, `do`, `while`. Each is proposed under the word that
+  triggers it, next to the keyword of the same name; its places to fill in are tabulated (a place used several times, as `i` of the iterator loop,
+  is one place, mirrored). A `for` is proposed for each visible collection (`for (Box box : boxes)`: the type and the collection are known), before the
+  generic one. The short descriptions are those of the dictionary of the FML technology adapter (`*_template.shortDesc`), in the language of the
+  platform; the documentation is the code. A request with no unit has no template. The editor no longer has its own: its two shorthand caches only
+  keep the comment completions (`TODO:`, `FIXME:`), and it drops the keyword that a template replaces. Two proposals are the same only if they have the
+  same label, kind, detail and text. The `*_template.description` keys (HTML) are no longer used by the code.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

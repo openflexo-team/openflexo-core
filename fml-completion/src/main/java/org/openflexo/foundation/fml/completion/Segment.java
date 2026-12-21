@@ -17,4 +17,7 @@ public sealed interface Segment {
 	/** Where the caret ends once the template is filled in */
 	record Cursor() implements Segment {
 	}
+
+	/** The one and only place where the caret ends */
+	Segment CURSOR = new Cursor();
 }

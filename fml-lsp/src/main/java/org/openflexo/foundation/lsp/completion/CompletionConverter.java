@@ -80,15 +80,15 @@ public final class CompletionConverter {
 		return insertion.template().stream().allMatch(s -> s instanceof Segment.Text);
 	}
 
-	/** The syntax of snippets of the protocol: {@code ${1:default}} for a place to fill in, {@code $0} for the end; {@code $ } and {@code }} and the backslash are escaped */
+	/** The syntax of snippets of the protocol: {@code ${1:default}} for a place to fill in, {@code $0} for the end; a dollar sign and a backslash are escaped in the text, and the closing brace too in the default text of a place */
 	static String toSnippet(List<Segment> template) {
 		StringBuilder sb = new StringBuilder();
 		for (Segment s : template) {
 			if (s instanceof Segment.Text t) {
-				sb.append(escape(t.text()));
+				sb.append(escapeText(t.text()));
 			}
 			else if (s instanceof Segment.Placeholder p) {
-				sb.append("${").append(p.index()).append(':').append(escape(p.defaultText())).append('}');
+				sb.append("${").append(p.index()).append(':').append(escapePlaceholder(p.defaultText())).append('}');
 			}
 			else {
 				sb.append("$0");
@@ -97,8 +97,14 @@ public final class CompletionConverter {
 		return sb.toString();
 	}
 
-	private static String escape(String text) {
-		return text.replace("\\", "\\\\").replace("$", "\\$").replace("}", "\\}");
+	/** In the text of a snippet, a dollar sign and a backslash are escaped */
+	private static String escapeText(String text) {
+		return text.replace("\\", "\\\\").replace("$", "\\$");
+	}
+
+	/** In the default text of a place to fill in, the closing brace is escaped too */
+	private static String escapePlaceholder(String text) {
+		return escapeText(text).replace("}", "\\}");
 	}
 
 	static CompletionItemKind kindOf(Kind kind) {

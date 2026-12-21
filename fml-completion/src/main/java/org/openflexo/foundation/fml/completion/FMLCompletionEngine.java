@@ -55,12 +55,13 @@ public class FMLCompletionEngine {
 		if (context.site() == Site.NONE) {
 			return CompletionResult.EMPTY;
 		}
-		// One proposal per label, kind and detail (two overloads differ by their detail): the first contributor to propose wins
+		// One proposal per label, kind, detail and text inserted (two overloads differ by their detail, two loops by their text): the first contributor to propose wins
 		Map<String, FMLCompletion> proposals = new LinkedHashMap<>();
 		CompletionSink sink = new CompletionSink() {
 			@Override
 			public void add(FMLCompletion completion) {
-				proposals.putIfAbsent(completion.kind() + ":" + completion.label() + ":" + completion.detail(), completion);
+				proposals.putIfAbsent(completion.kind() + ":" + completion.label() + ":" + completion.detail() + ":" + completion.insertion().plainText(),
+						completion);
 			}
 
 			@Override
