@@ -17,7 +17,8 @@ import org.openflexo.foundation.fml.completion.Site;
  */
 public class KeywordContributor implements CompletionContributor {
 
-	private static final double RELEVANCE = 100;
+	/** Below the names of the unit, which the user is more likely to want where both are valid */
+	private static final double RELEVANCE = 5;
 
 	/** The groups of the header of a unit, in the order the grammar imposes (spec 3.1) */
 	private static final List<String> HEADER_GROUPS = List.of("namespace", "use", "import", "typedef");

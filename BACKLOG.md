@@ -2366,6 +2366,10 @@ be reused by the server.
   the word at the caret, a snippet for a call, a kind, a detail and a sort order; the documentation is read from the model by
   `completionItem/resolve` (only for the last answer). Trigger characters `.` and `@`. The previous list of every keyword and the hard-coded
   `concept` snippet are gone (the snippet is to come back as a localized snippet contributor).
+- Slice 4, the names that begin a path (`RootBindingContributor`): in a statement and in an expression, the variables of the binding model of the
+  caret (locals, arguments, properties of the concept and of what contains it, `this`, `container`...), innermost scope first, a hidden name once;
+  `parameters` is proposed struck out (spec 7.2.1). A behaviour of the same instance is not proposed bare: it does not resolve (spec 7.4), and
+  `this.` proposes it.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
@@ -2376,8 +2380,7 @@ be reused by the server.
   trigger (no contributor yet). Fixed afterwards: the scope after an unfinished line earlier in the file (the lookup by names, above). Also open: a local declared after the caret is visible (the binding
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
-- Not done: the other contributors that read the unit (types, behaviours and their arguments, annotations, `select … where`, the variables and
-  properties visible with no qualifier), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
+- Not done: the other contributors that read the unit (types, the arguments of a call, annotations, `select … where`), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
   localization of the texts of the proposals, the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
 
 **Related.** `UI-F-5` (completion of the integrated editor; this entry replaces its architecture question); `CORE-F-20` (lambdas) and

@@ -184,6 +184,23 @@ public class TestFMLCompletionRequest {
 	}
 
 	@Test
+	public void theNamesThatBeginAPathAreProposedWithTheKeywords() throws Exception {
+		List<CompletionItem> items = completeAfterTyping("    |\n");
+		assertTrue(labels(items).toString(), labels(items).containsAll(List.of("total", "item", "this")));
+		CompletionItem total = find(items, "total");
+		assertEquals(CompletionItemKind.Variable, total.getKind());
+		assertEquals("int", total.getDetail());
+		// The names of the unit come before the keywords
+		assertTrue(total.getSortText().compareTo(find(items, "if").getSortText()) < 0);
+		// Still resolved, but the arguments are written by their name: shown struck out, after the others
+		CompletionItem parameters = find(items, "parameters");
+		assertEquals(Boolean.TRUE, parameters.getDeprecated());
+		assertTrue(total.getSortText().compareTo(parameters.getSortText()) < 0);
+		// A behaviour of the same instance is called on this: not proposed bare
+		assertFalse(labels(items).contains("compute"));
+	}
+
+	@Test
 	public void nothingFollowsADotThatDoesNotResolve() throws Exception {
 		assertTrue(completeAfterTyping("    return nothingLikeThis.|\n").isEmpty());
 	}
