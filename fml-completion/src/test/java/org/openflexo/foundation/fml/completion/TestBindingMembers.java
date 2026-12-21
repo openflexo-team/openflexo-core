@@ -54,7 +54,7 @@ public class TestBindingMembers extends OpenflexoTestCase {
 		FMLCompilationUnit unit = parse(parsedText);
 		int caret = statementsWithCaret.indexOf('|');
 		String text = BODY_START + statementsWithCaret.replace("|", "") + BODY_END;
-		return ENGINE.complete(new CompletionRequest(unit, null, parsedText, text, BODY_START.length() + caret, Trigger.INVOKED,
+		return ENGINE.complete(new CompletionRequest(unit, text, BODY_START.length() + caret, Trigger.INVOKED,
 				CancellationToken.NONE));
 	}
 
@@ -148,7 +148,7 @@ public class TestBindingMembers extends OpenflexoTestCase {
 		int atStart = listeners(run) + listeners(first);
 		String text = BODY_START + "    first." + BODY_END;
 		for (int i = 0; i < 20; i++) {
-			assertFalse(ENGINE.complete(new CompletionRequest(unit, null, parsedText, text, BODY_START.length() + "    first.".length(),
+			assertFalse(ENGINE.complete(new CompletionRequest(unit, text, BODY_START.length() + "    first.".length(),
 					Trigger.INVOKED, CancellationToken.NONE)).items().isEmpty());
 		}
 		assertEquals(atStart, listeners(run) + listeners(first));
@@ -161,6 +161,75 @@ public class TestBindingMembers extends OpenflexoTestCase {
 
 	private static int listeners(FlexoProperty<?> property) {
 		return property.getFlexoConcept().getBindingModel().getPropertyChangeSupport().getPropertyChangeListeners().length;
+	}
+
+	private static final String SCOPES = "model A {\n  String top;\n  concept Outer {\n    String o;\n    concept Inner {\n      String i;\n"
+			+ "      public int f() {\n        return 1;\n      }\n    }\n  }\n"
+			+ "  public int g(int a) {\n    return a;\n  }\n"
+			+ "  public int g(String s, int b) {\n    return b;\n  }\n"
+			+ "  create(int n) {\n    return;\n  }\n"
+			+ "  create::init(String label) {\n    return;\n  }\n}\n";
+
+	/** Completes in {@code typed}, whose caret is a bar, the unit being the one of {@code SCOPES}: the text being typed is not the parsed one */
+	private static List<String> completeInScopes(String typed) throws Exception {
+		FMLCompilationUnit unit = parse(SCOPES);
+		int caret = typed.indexOf('|');
+		String text = typed.replace("|", "");
+		return labels(ENGINE.complete(new CompletionRequest(unit, text, caret, Trigger.INVOKED, CancellationToken.NONE)));
+	}
+
+	@Test
+	public void theCaretIsLocatedByTheNamesOfTheDeclarationsAroundIt() throws Exception {
+		// In a nested concept: its own members (and, by containment, those of its containers)
+		List<String> inInner = completeInScopes(SCOPES.replace("return 1;", "this.|"));
+		assertTrue(inInner.toString(), inInner.containsAll(List.of("i", "f")));
+		// In the model
+		List<String> inModel = completeInScopes(SCOPES.replace("return a;", "this.|"));
+		assertTrue(inModel.toString(), inModel.contains("top"));
+		// What a concept nested in the model declares is not a member of the model
+		assertFalse(inModel.contains("i"));
+		assertFalse(inModel.contains("o"));
+	}
+
+	@Test
+	public void overloadsAreToldApartByTheirNumberOfArguments() throws Exception {
+		List<String> one = completeInScopes(SCOPES.replace("return a;", "parameters.|"));
+		assertTrue(one.toString(), one.contains("a"));
+		assertFalse(one.contains("s"));
+		List<String> two = completeInScopes(SCOPES.replace("return b;", "parameters.|"));
+		assertTrue(two.toString(), two.containsAll(List.of("s", "b")));
+		assertFalse(two.contains("a"));
+	}
+
+	@Test
+	public void creationSchemesAreToldApartByTheirName() throws Exception {
+		List<String> anonymous = completeInScopes(SCOPES.replace("create(int n) {\n    return;", "create(int n) {\n    parameters.|"));
+		assertTrue(anonymous.toString(), anonymous.contains("n"));
+		assertFalse(anonymous.contains("label"));
+		List<String> named = completeInScopes(SCOPES.replace("create::init(String label) {\n    return;", "create::init(String label) {\n    parameters.|"));
+		assertTrue(named.toString(), named.contains("label"));
+		assertFalse(named.contains("n"));
+	}
+
+	@Test
+	public void anEditionEarlierInTheTextDoesNotMoveTheCaret() throws Exception {
+		// An unfinished line in Inner, then a completion lower down: the text and the parsed text differ in two places
+		String typed = SCOPES.replace("      String i;\n", "      String i;\n      Str\n").replace("return a;", "this.|");
+		List<String> labels = completeInScopes(typed);
+		assertTrue(labels.toString(), labels.contains("top"));
+		assertFalse(labels.contains("i"));
+	}
+
+	@Test
+	public void aBehaviourBeingTypedSeesItsConcept() throws Exception {
+		List<String> labels = completeInScopes(SCOPES.replace("  create(int n)", "  public int h() {\n    this.|\n  }\n  create(int n)"));
+		assertTrue(labels.toString(), labels.contains("top"));
+	}
+
+	@Test
+	public void aConceptBeingTypedIsNotKnownYet() throws Exception {
+		assertTrue(completeInScopes(SCOPES.replace("  create(int n)", "  concept Fresh {\n    public int k() {\n      this.|\n    }\n  }\n  create(int n)"))
+				.isEmpty());
 	}
 
 	@Test

@@ -3,10 +3,9 @@
 dependencies {
   // openflexo dep
   api project(':flexo-foundation')
-  // the last parsed node of the unit is part of a request
-  api project(':fml-parser')
 
   // testing dep
+  testImplementation project(':fml-parser')
   testImplementation project(':flexo-foundation-test')
   testImplementation project(':flexo-test-resources')
 }

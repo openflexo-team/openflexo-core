@@ -2352,12 +2352,14 @@ be reused by the server.
   `FMLCompletion`, `Insertion`/`Segment`, `CompletionResult`), `FMLCompletionEngine` (ranking by prefix and relevance, cap, cancellation, a failing
   contributor isolated), the lexical scanner that finds the `Site` of a text that does not parse, and `KeywordContributor` (the keywords valid
   at the caret, from the grammar).
-- Slice 2, members after a dot (`BindingMemberContributor`): the context reads the unit of the last good parse (`UnitReader`). The caret is looked
-  up in the nodes at the start of the expression being completed, where the typed text and the parsed text still agree; the object found gives the
-  `Bindable` (the control graph of the body of a behaviour when the caret is between its braces, so that the local variables are seen). The qualifier is
-  typed with a `DataBinding` on a bindable disconnected from the model, as the editor does, and the members come from the binding factory:
-  properties and behaviours of FML concepts first, then the fields and methods of Java types; a method is inserted as a template
-  (`greet(who, times)`).
+- Slice 2, members after a dot (`BindingMemberContributor`): the context reads the unit of the last good parse (`UnitReader`). The object that
+  holds the caret is found by the **names of the declarations around it**, read from the text being typed (model, concepts nested at any depth,
+  behaviour told apart by its kind, its name and its number of arguments), never by a position of the parsed text: the text that does not parse is
+  edited anywhere. Between the braces of a body the object is the control graph of the behaviour, so that its local variables are seen; a concept
+  or a behaviour that is not in the unit yet (being typed) has nothing to answer, or falls back to its concept. The qualifier is typed with a
+  `DataBinding` on a bindable disconnected from the model, deleted afterwards, and the members come from the binding factory: properties and
+  behaviours of FML concepts first, then the fields and methods of Java types; a method is inserted as a template (`greet(who, times)`). The
+  engine no longer needs the parser: a request is a unit, a text and an offset.
 - Slice 3, the language server adapter (`fml-lsp`, package `completion` and `CompletionProvider`): `textDocument/completion` runs the engine in
   the model thread from the unit as last merged and the text of the buffer (`FMLWorkspace.queryForCompletion`, which, unlike `query`, answers
   when the buffer does not parse); a document the workspace cannot answer for is completed from its text alone. The items carry a text edit over
@@ -2371,9 +2373,7 @@ be reused by the server.
 - Review of slices 2 and 3 (2026-12-21): fixed a listener leak (each `DataBinding` built on the qualifier is now deleted), keywords proposed after
   a dot that follows a literal or a space, `\r` line breaks, the analysis forced at each completion (a completion no longer runs the pending
   analysis, so it no longer publishes the diagnostics of a half-typed line), the buffer used for the ranges (the one the client saw), the `@`
-  trigger (no contributor yet). Open: the scope after an unfinished line **earlier** in the file: the caret is looked up where the typed and the
-  parsed texts first differ, so a second edit lower down can land in another concept or behaviour (wrong or empty list); a lookup by the names of
-  the enclosing declarations, read from the text, would not depend on positions. Also open: a local declared after the caret is visible (the binding
+  trigger (no contributor yet). Fixed afterwards: the scope after an unfinished line earlier in the file (the lookup by names, above). Also open: a local declared after the caret is visible (the binding
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
 - Not done: the other contributors that read the unit (types, behaviours and their arguments, annotations, `select … where`, the variables and

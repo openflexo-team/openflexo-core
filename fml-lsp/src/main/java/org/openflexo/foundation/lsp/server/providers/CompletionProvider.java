@@ -59,7 +59,7 @@ public class CompletionProvider {
 			// The text the client saw when it asked: the position of the request is relative to it, not to a text typed since
 			String buffer = openText != null ? openText : query.getBufferText();
 			int offset = BufferPositions.offsetOf(buffer, params.getPosition());
-			CompletionRequest request = new CompletionRequest(query.getUnit(), query.getRootNode(), query.getText(), buffer, offset,
+			CompletionRequest request = new CompletionRequest(query.getUnit(), buffer, offset,
 					CompletionConverter.triggerOf(params.getContext() != null ? params.getContext().getTriggerKind() : null), null);
 			return new Answered(engine.complete(request), buffer);
 		}).thenApply(answered -> {

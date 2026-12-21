@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.openflexo.foundation.fml.completion.LexicalContext.BraceKind;
+import org.openflexo.foundation.fml.completion.LexicalContext.Scope;
 
 /**
  * A small lexical reading of the text before the caret. It is what makes a completion possible on a text that does not parse
@@ -26,12 +27,12 @@ final class LexicalScanner {
 	}
 
 	private static final class Frame {
-		final BraceKind kind;
+		final Scope scope;
 		final String openerKeyword;
 		String lastEndedKeyword;
 
-		Frame(BraceKind kind, String openerKeyword) {
-			this.kind = kind;
+		Frame(Scope scope, String openerKeyword) {
+			this.scope = scope;
 			this.openerKeyword = openerKeyword;
 		}
 	}
@@ -141,7 +142,7 @@ final class LexicalScanner {
 			}
 			else if (c == '{') {
 				String keyword = keywordOf(statement);
-				stack.push(new Frame(classify(statement), keyword));
+				stack.push(new Frame(scopeOf(statement), keyword));
 				statement.clear();
 				paren = 0;
 				square = 0;
@@ -191,11 +192,11 @@ final class LexicalScanner {
 			}
 		}
 
-		List<BraceKind> braces = new ArrayList<>();
+		List<Scope> scopes = new ArrayList<>();
 		String lastEnded = stack.isEmpty() ? lastEndedTop : stack.peek().lastEndedKeyword;
-		stack.descendingIterator().forEachRemaining(f -> braces.add(f.kind));
+		stack.descendingIterator().forEachRemaining(f -> scopes.add(f.scope));
 		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt,
-				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, braces, statement, paren, square,
+				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, square,
 				lastEnded, topLevel);
 	}
 
@@ -213,21 +214,65 @@ final class LexicalScanner {
 		return null;
 	}
 
-	private static BraceKind classify(List<String> statement) {
-		for (String t : statement) {
-			switch (t) {
-				case "model":
-				case "concept":
-				case "event":
-				case "exception":
-					return BraceKind.DECLARATIONS;
-				case "enum":
-					return BraceKind.OTHER;
-				default:
-					break;
+	private static final Set<String> DECLARING_KEYWORDS = Set.of("model", "concept", "event", "exception");
+
+	/** What a brace opens, and the name its header gives to it */
+	private static Scope scopeOf(List<String> header) {
+		for (int i = 0; i < header.size(); i++) {
+			String t = header.get(i);
+			if (DECLARING_KEYWORDS.contains(t)) {
+				String name = i + 1 < header.size() && isName(header.get(i + 1)) ? header.get(i + 1) : null;
+				return new Scope(BraceKind.DECLARATIONS, t, name, -1);
+			}
+			if ("enum".equals(t)) {
+				return new Scope(BraceKind.OTHER, t, i + 1 < header.size() && isName(header.get(i + 1)) ? header.get(i + 1) : null, -1);
 			}
 		}
-		return BraceKind.BLOCK;
+		String introducer = keywordOf(header);
+		int open = header.indexOf("(");
+		if (open <= 0) {
+			return new Scope(BraceKind.BLOCK, introducer, null, -1);
+		}
+		// A behaviour: the name is the identifier before the first parenthesis (create::init(...) is named init)
+		String name = isName(header.get(open - 1)) ? header.get(open - 1) : null;
+		return new Scope(BraceKind.BLOCK, introducer, name, arityOf(header, open));
+	}
+
+	/** The arguments between the parenthesis that begins at {@code open} and its closing one: top-level commas plus one, 0 for none */
+	private static int arityOf(List<String> header, int open) {
+		int depth = 0;
+		int commas = 0;
+		boolean any = false;
+		for (int i = open; i < header.size(); i++) {
+			String t = header.get(i);
+			if (t.equals("(")) {
+				depth++;
+			}
+			else if (t.equals(")")) {
+				depth--;
+				if (depth == 0) {
+					break;
+				}
+			}
+			else if (t.chars().allMatch(c -> c == '<')) {
+				depth += t.length();
+				any = true;
+			}
+			else if (t.chars().allMatch(c -> c == '>')) {
+				depth -= t.length();
+			}
+			else if (t.equals(",") && depth == 1) {
+				commas++;
+			}
+			else {
+				any = true;
+			}
+		}
+		return any ? commas + 1 : 0;
+	}
+
+	private static boolean isName(String token) {
+		return !token.isEmpty() && Character.isJavaIdentifierStart(token.charAt(0));
 	}
 
 	/** @return the index after the closing quote, or -1 when the string is not closed before {@code limit} */

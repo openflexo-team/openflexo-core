@@ -111,7 +111,7 @@ public class TestFMLCompletionEngine {
 	public void cancelledRequestAnswersNothing() {
 		FMLCompletionEngine engine = new FMLCompletionEngine(List.of(proposing(0, "a")));
 		CompletionRequest r = request("model A { f() { | } }");
-		CompletionResult result = engine.complete(new CompletionRequest(null, null, null, r.text(), r.offset(), Trigger.INVOKED, () -> true));
+		CompletionResult result = engine.complete(new CompletionRequest(null, r.text(), r.offset(), Trigger.INVOKED, () -> true));
 		assertTrue(result.items().isEmpty());
 	}
 
