@@ -81,6 +81,13 @@ public class FMLDocumentAnalyzer {
 	}
 
 	/**
+	 * @return the text the unit of the resource was last merged with (or loaded from), null when unknown
+	 */
+	public String getMergedText(CompilationUnitResource resource) {
+		return lastMergedText.get(resource);
+	}
+
+	/**
 	 * @return true when the text the unit of the resource was loaded from, or last merged with, is known
 	 */
 	public boolean knowsText(CompilationUnitResource resource) {

@@ -2055,6 +2055,46 @@ analysed again with its old buffer).
   with a client that reports no file event, a unit changed on the disk after it was loaded through an import takes that disk text as its
   last text when it is opened (the change is then merged without marking it modified nor analysing the others again).
 
+**Decided with the user (2026-12-21) — phase 3.**
+1. **All three, in this order**, each tested before the next: the outline of the document (`documentSymbol`), the hover with types, go to
+   definition.
+2. **Go to definition covers the declared references and the expressions**: the type of a property or a parameter, the concept extended,
+   the unit of an `import`, and the properties and behaviours named in an expression (`container.core`, `x.foo()`, `new Core::init()`),
+   whose place in the text is found again from the word under the cursor (path elements have no position of their own).
+3. **The hover** shows the kind, the name, the type and the unit of the object under the cursor, then its description (its `/** */`
+   comment); the hover of the keywords stays.
+4. Not in phase 3 (proposed, not answered yet): find references, a rename that changes the other units, contextual completion (`UI-F-5`); the completion and the rename
+   by text stay as they are.
+5. The object under the cursor is found by `FMLObjectNode.getFMLObjectAtLocation` (fml-parser), as the integrated editor does (`UI-F-6`);
+   a target without a file (a unit in a jar) gives no definition.
+
+**Progress (2026-12-21) — phase 3 done.** Package `org.openflexo.foundation.lsp.navigation` of `fml-lsp`; every request runs in the model
+thread through `FMLWorkspace.query`, after the analysis of the document still pending, on the unit as last merged.
+- Outline (`FMLOutline`, `documentSymbol`): the VirtualModel, its concepts, enums and events, their properties (with their type) and
+  behaviours; range = the parsed text, selection = the name. The statements of a behaviour are left out.
+- Hover (`FMLNavigation`): kind, name (the signature of a behaviour), type, the concept and the unit it is declared in, then its
+  documentation comment and its `@Description`. The parser keeps no comment: `DocumentationComments` reads the `/** */` right before the
+  line of the name, its annotations skipped, from the tokens of the text (strings and parentheses inside annotations do not mislead it). The
+  hover of the keywords stays.
+- Go to definition (`FMLReferences`): the type of a property, the return and parameter types of a behaviour, the concept extended, an
+  `import` (the imported VirtualModel), and in an expression a property, a behaviour, a parameter; the occurrence of a word under the cursor
+  is found by its rank in the code of the expression (string literals and comments left out), path elements having no position; the
+  expression is walked in the order of the text (Connie visits the arguments of a call before the call, and does not enter them). The expressions are the PAMELA properties of type
+  `DataBinding` (computed getters are not called: some have side effects). The location uses the URI the client opened the document with,
+  else `file:///...`.
+- While a buffer does not parse, nothing is answered (outline, hover, definition, also a definition into another open unit whose buffer
+  does not parse): the model is that of an older text, at other places.
+- Tests: `TestFMLNavigation` (outline, hovers, definitions in declarations and expressions, extends, parameters, a request right after an
+  edit), `TestFMLNavigationEdgeCases` (a word repeated in an expression, a plain and an empty comment, a buffer that does not parse),
+  `TestFMLNavigationInCalls` (calls with arguments), `TestDocumentationComments`, `TestRankOf`. 53 tests of `fml-lsp`, all green. Checked in VS Code 1.151 (outline, hover, definition).
+- Reviewed (`openflexo-reviewer`); fixed after it: the first occurrence of a repeated word was always taken, a plain comment pulled in the
+  documentation of an earlier declaration, an empty `/**/` broke the hover, wrong places while a buffer did not parse, a documentation lost
+  behind an annotation with parentheses, the unit missing from the hover, `file:/` URIs, getters with side effects called.
+- A request proper to OpenFlexo, `fml/outline`, gives the same outline with the OpenFlexo nature of each object, for the view "FML" of the
+  VS Code extension (`VSCODE-F-5` in openflexo-vscode); `documentSymbol` is built from it.
+- Not done: `new Core::init()` (the concept and the creation scheme) is not tested; the local variables of a behaviour; requests wait
+  behind the analyses in the model thread, with no time limit and without honouring `$/cancelRequest`.
+
 ### CORE-F-36 — The language server gets its service manager instead of creating it; `LSPService` becomes the one entry point, opt-in  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#164](https://github.com/openflexo-team/openflexo-core/issues/164)

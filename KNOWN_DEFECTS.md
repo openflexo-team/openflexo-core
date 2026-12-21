@@ -676,6 +676,8 @@ Each changes the notification behaviour GINA relies on: to be decided and tested
 
 ### CORE-D-111 — A resource whose file is deleted outside the application is never removed  ·  `TODO`
 
+**GitHub:** [openflexo-team/openflexo-core#171](https://github.com/openflexo-team/openflexo-core/issues/171)
+
 **Symptom (found 2026-12-21, CORE-F-35 phase 2).** When the file (or the directory) of a resource is deleted outside the application, the
 resource stays in its resource center and in its repository: an FML unit deleted on the disk is still found by the units that import it,
 and a unit created again at the same place is not discovered (its resource is still there).

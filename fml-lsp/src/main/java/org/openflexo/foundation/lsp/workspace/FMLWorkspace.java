@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -17,6 +18,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -28,7 +30,9 @@ import org.eclipse.lsp4j.MessageType;
 import org.eclipse.lsp4j.PublishDiagnosticsParams;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.openflexo.foundation.FlexoServiceManager;
+import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.FMLTechnologyAdapter;
+import org.openflexo.foundation.fml.parser.FMLObjectNode;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.fml.parser.ParseException;
 import org.openflexo.foundation.fml.rt.FMLRTTechnologyAdapter;
@@ -382,6 +386,127 @@ public class FMLWorkspace {
 			}
 		}
 		return found;
+	}
+
+	/**
+	 * Answer a request about an open document (outline, hover, definition: CORE-F-35, phase 3) in the model thread: an analysis of the
+	 * document still pending is run first, so that the answer refers to the text of the buffer. The function gets the unit as last merged;
+	 * the future gets null when the document is no FML unit of the workspace, or its unit has no node (never parsed), and when the
+	 * function fails (logged).
+	 */
+	public <T> CompletableFuture<T> query(String uri, Function<FMLDocumentQuery, T> function) {
+		CompletableFuture<T> result = new CompletableFuture<>();
+		synchronized (pendingAnalyses) {
+			if (isClosed()) {
+				result.complete(null);
+				return result;
+			}
+			modelThread.execute(() -> {
+				try {
+					runPendingAnalysis(uri);
+					result.complete(opened ? answer(uri, function) : null);
+				} catch (Exception e) {
+					logger.log(Level.WARNING, "FML language server: request on " + uri + " failed", e);
+					result.complete(null);
+				}
+			});
+		}
+		return result;
+	}
+
+	/** Model thread: run now the analysis of a document still pending */
+	private void runPendingAnalysis(String uri) {
+		String text;
+		boolean cascade;
+		synchronized (pendingAnalyses) {
+			ScheduledFuture<?> pending = pendingAnalyses.remove(uri);
+			if (pending == null || !pending.cancel(false)) {
+				return;
+			}
+			cascade = pendingCascades.remove(uri);
+			text = openTexts.get(uri);
+		}
+		if (text != null) {
+			analyse(uri, text, cascade);
+		}
+	}
+
+	private <T> T answer(String uri, Function<FMLDocumentQuery, T> function) throws IOException {
+		CompilationUnitResource resource = findResource(uri);
+		if (resource == null || !resource.isLoaded()) {
+			return null;
+		}
+		FMLCompilationUnit unit = resource.getCompilationUnit();
+		String text = analyzer.getMergedText(resource);
+		// A buffer that does not parse: the model is that of an older text, whose positions are not those the client shows. Nothing is
+		// answered rather than a wrong place
+		String buffer = openTexts.get(uri);
+		if (unit == null || text == null || (buffer != null && !buffer.equals(text))
+				|| !(unit.getPrettyPrintDelegate() instanceof FMLObjectNode)) {
+			return null;
+		}
+		return function.apply(new FMLDocumentQuery(uri, resource, unit, (FMLObjectNode<?, ?, ?>) unit.getPrettyPrintDelegate(), text,
+				this::textOf, this::uriOf));
+	}
+
+	/**
+	 * Model thread: the text the nodes of a unit refer to, the text last merged into it or else the text of its file; null when the unit is
+	 * open with a buffer that does not parse (its nodes are those of an older text)
+	 */
+	private String textOf(CompilationUnitResource resource) {
+		String merged = analyzer.getMergedText(resource);
+		for (String uri : openDocuments) {
+			try {
+				if (findResource(uri) == resource) {
+					String buffer = openTexts.get(uri);
+					return buffer != null && buffer.equals(merged) ? merged : null;
+				}
+			} catch (IOException e) {
+				return null;
+			}
+		}
+		if (merged != null) {
+			return merged;
+		}
+		String uri = fileURIOf(resource);
+		try {
+			return uri != null ? readFile(uri) : null;
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * @return the URI of the file of a unit (the file Foo.fml in the directory Foo.fml), for a definition in another unit; null when the
+	 *         unit has no file (a resource center in a jar)
+	 */
+	/**
+	 * Model thread: the URI a client knows a unit by: the URI it opened the document with, else the URI of its file
+	 */
+	private String uriOf(CompilationUnitResource resource) {
+		for (String uri : openDocuments) {
+			try {
+				if (findResource(uri) == resource) {
+					return uri;
+				}
+			} catch (IOException e) {
+				// Not this one
+			}
+		}
+		return fileURIOf(resource);
+	}
+
+	public static String fileURIOf(CompilationUnitResource resource) {
+		Object artefact = resource != null && resource.getIODelegate() != null ? resource.getIODelegate().getSerializationArtefact() : null;
+		if (!(artefact instanceof File)) {
+			return null;
+		}
+		File file = (File) artefact;
+		if (file.isDirectory()) {
+			file = new File(file, file.getName());
+		}
+		// file:///... as the clients write it (File.toURI gives file:/...)
+		return file.isFile() ? file.toPath().toUri().toString() : null;
 	}
 
 	/** Run in the model thread */

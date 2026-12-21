@@ -2,6 +2,8 @@ package org.openflexo.foundation.lsp.server;
 
 
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -14,14 +16,22 @@ import org.eclipse.lsp4j.CompletionParams;
 import org.eclipse.lsp4j.DidChangeTextDocumentParams;
 import org.eclipse.lsp4j.DidCloseTextDocumentParams;
 import org.eclipse.lsp4j.DidOpenTextDocumentParams;
+import org.eclipse.lsp4j.DefinitionParams;
 import org.eclipse.lsp4j.DidSaveTextDocumentParams;
+import org.eclipse.lsp4j.DocumentSymbol;
+import org.eclipse.lsp4j.DocumentSymbolParams;
+import org.eclipse.lsp4j.SymbolInformation;
 import org.eclipse.lsp4j.Hover;
 import org.eclipse.lsp4j.HoverParams;
+import org.eclipse.lsp4j.Location;
+import org.eclipse.lsp4j.LocationLink;
 import org.eclipse.lsp4j.RenameParams;
 import org.eclipse.lsp4j.WorkspaceEdit;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.eclipse.lsp4j.services.TextDocumentService;
+import org.openflexo.foundation.lsp.navigation.FMLNavigation;
+import org.openflexo.foundation.lsp.navigation.FMLOutline;
 import org.openflexo.foundation.lsp.server.providers.CompletionProvider;
 import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 import org.openflexo.foundation.lsp.server.providers.HoverProvider;
@@ -71,15 +81,55 @@ public class FMLTextDocumentService implements TextDocumentService{
     }
     
     
+    /**
+     * The outline of a document (CORE-F-35, phase 3): its VirtualModel, concepts, properties and behaviours
+     */
+    @Override
+    public CompletableFuture<List<Either<SymbolInformation, DocumentSymbol>>> documentSymbol(DocumentSymbolParams params) {
+        if (workspace == null) {
+            return CompletableFuture.completedFuture(Collections.emptyList());
+        }
+        return workspace.query(params.getTextDocument().getUri(), FMLOutline::symbols).thenApply(symbols -> {
+            List<Either<SymbolInformation, DocumentSymbol>> result = new ArrayList<>();
+            if (symbols != null) {
+                for (DocumentSymbol symbol : symbols) {
+                    result.add(Either.forRight(symbol));
+                }
+            }
+            return result;
+        });
+    }
+
     @Override
     public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(CompletionParams params) {
     	return completionProvider.provide(params); 
     }
     
 
+    /**
+     * The hover: what the word under the cursor refers to, from the model (CORE-F-35, phase 3), or else the description of a keyword
+     */
     @Override
     public CompletableFuture<Hover> hover(HoverParams params) {
-    	return hoverProvider.provide(params, documents);
+        if (workspace == null) {
+            return hoverProvider.provide(params, documents);
+        }
+        return workspace.query(params.getTextDocument().getUri(),
+                query -> FMLNavigation.hover(query, params.getPosition().getLine(), params.getPosition().getCharacter()))
+                .thenCompose(hover -> hover != null ? CompletableFuture.completedFuture(hover) : hoverProvider.provide(params, documents));
+    }
+
+    /**
+     * Go to definition (CORE-F-35, phase 3): where the object the word under the cursor refers to is declared
+     */
+    @Override
+    public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> definition(DefinitionParams params) {
+        if (workspace == null) {
+            return CompletableFuture.completedFuture(Either.forLeft(Collections.emptyList()));
+        }
+        return workspace.query(params.getTextDocument().getUri(),
+                query -> FMLNavigation.definition(query, params.getPosition().getLine(), params.getPosition().getCharacter()))
+                .thenApply(locations -> Either.forLeft(locations != null ? locations : Collections.<Location> emptyList()));
     }
     
     

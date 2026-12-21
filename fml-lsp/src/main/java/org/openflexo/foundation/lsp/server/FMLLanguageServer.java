@@ -26,6 +26,10 @@ import org.eclipse.lsp4j.services.LanguageClientAware;
 import org.eclipse.lsp4j.services.LanguageServer;
 import org.eclipse.lsp4j.services.TextDocumentService;
 import org.eclipse.lsp4j.services.WorkspaceService;
+import org.eclipse.lsp4j.TextDocumentIdentifier;
+import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
+import org.openflexo.foundation.lsp.navigation.FMLOutline;
+import org.openflexo.foundation.lsp.navigation.FMLOutlineNode;
 import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 
 /**
@@ -106,6 +110,12 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
         capabilities.setHoverProvider(true);                         // Hover support
         
         capabilities.setRenameProvider(true);                        // Rename support
+
+        if (workspace != null) {
+            // Built on the analysis of the documents (CORE-F-35, phase 3)
+            capabilities.setDocumentSymbolProvider(true);
+            capabilities.setDefinitionProvider(true);
+        }
 
         if (workspace != null) {
             workspace.open(workspaceFolders(params));
@@ -200,6 +210,20 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
         return shutdownRequested;
     }
 
+
+    /**
+     * The request {@code fml/outline}, proper to OpenFlexo (VSCODE-F-5): the outline of a document with the OpenFlexo nature of each
+     * object, for an editor that shows it with the icons of OpenFlexo. Its parameter is {@code { "uri": ... }}; the result is null when
+     * there is no outline to give now: a document that is no FML unit of the workspace, or whose buffer does not parse (an editor then
+     * keeps the last outline it got, as the Outline view of VS Code does).
+     */
+    @JsonRequest("fml/outline")
+    public CompletableFuture<List<FMLOutlineNode>> outline(TextDocumentIdentifier document) {
+        if (workspace == null || document == null || document.getUri() == null) {
+            return CompletableFuture.completedFuture(Collections.emptyList());
+        }
+        return workspace.query(document.getUri(), FMLOutline::nodes);
+    }
 
     @Override
     public TextDocumentService getTextDocumentService() {
