@@ -36,6 +36,19 @@ public final class LexicalContext {
 	public record Scope(BraceKind kind, String introducer, String name, int arity) {
 	}
 
+	/**
+	 * The call whose arguments the caret is in: {@code first.greet("a", |} is the call of {@code greet} on {@code first}, at its second argument
+	 *
+	 * @param name
+	 *            what is called
+	 * @param qualifier
+	 *            the expression it is called on ({@code first}), or null for a bare call
+	 * @param argumentIndex
+	 *            the argument the caret is in, from 0
+	 */
+	public record CallSite(String name, String qualifier, int argumentIndex) {
+	}
+
 	final String prefix;
 	final TextRange replaceRange;
 	final String qualifier;
@@ -47,12 +60,13 @@ public final class LexicalContext {
 	final List<Scope> scopes;
 	final List<String> statement;
 	final int parenDepth;
+	final CallSite call;
 	final int squareDepth;
 	final String lastEndedStatementKeyword;
 	final List<String> topLevelKeywords;
 
 	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, List<Scope> scopes,
-			List<String> statement, int parenDepth, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
+			List<String> statement, int parenDepth, CallSite call, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
 		this.prefix = prefix;
 		this.replaceRange = replaceRange;
 		this.qualifier = qualifier;
@@ -64,6 +78,7 @@ public final class LexicalContext {
 		this.braces = scopes.stream().map(Scope::kind).toList();
 		this.statement = List.copyOf(statement);
 		this.parenDepth = parenDepth;
+		this.call = call;
 		this.squareDepth = squareDepth;
 		this.lastEndedStatementKeyword = lastEndedStatementKeyword;
 		this.topLevelKeywords = List.copyOf(topLevelKeywords);

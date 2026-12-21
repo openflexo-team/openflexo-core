@@ -98,6 +98,7 @@ public class TestFMLCompletionRequest {
 		CompletionOptions options = initialized.getCapabilities().getCompletionProvider();
 		assertTrue(options.getTriggerCharacters().contains("."));
 		assertTrue(options.getResolveProvider());
+		assertEquals(List.of("(", ","), initialized.getCapabilities().getSignatureHelpProvider().getTriggerCharacters());
 		workspace.waitLoaded(60, TimeUnit.SECONDS);
 		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(bUri, "fml", 1, B_TEXT)));
 		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(aUri, "fml", 1, A_TEXT)));
@@ -239,6 +240,33 @@ public class TestFMLCompletionRequest {
 		int line = A_HEAD.split("\n", -1).length - 3;
 		List<CompletionItem> members = complete(aUri, line, 2);
 		assertTrue(labels(members).toString(), labels(members).contains("action_scheme()"));
+	}
+
+	private static org.eclipse.lsp4j.SignatureHelp signatureHelpAfterTyping(String statementsWithCaret) throws Exception {
+		type(statementsWithCaret.replace("|", ""));
+		String upToCaret = statementsWithCaret.substring(0, statementsWithCaret.indexOf('|'));
+		int line = A_HEAD.split("\n", -1).length - 1 + (int) upToCaret.chars().filter(c -> c == '\n').count();
+		int character = upToCaret.length() - (upToCaret.lastIndexOf('\n') + 1);
+		return remote.getTextDocumentService().signatureHelp(new org.eclipse.lsp4j.SignatureHelpParams(new TextDocumentIdentifier(aUri),
+				new Position(line, character))).get(60, TimeUnit.SECONDS);
+	}
+
+	@Test
+	public void theArgumentsOfACall() throws Exception {
+		org.eclipse.lsp4j.SignatureHelp help = signatureHelpAfterTyping("    return item.describe(\"x\", |\n");
+		assertNotNull(help);
+		assertEquals(1, help.getActiveParameter().intValue());
+		assertEquals("describe(String prefix, int times) : String", help.getSignatures().get(help.getActiveSignature()).getLabel());
+		assertEquals(List.of("String prefix", "int times"), help.getSignatures().get(0).getParameters().stream()
+				.map(p -> p.getLabel().getLeft()).collect(Collectors.toList()));
+		// The first argument
+		assertEquals(0, signatureHelpAfterTyping("    return item.describe(|\n").getActiveParameter().intValue());
+		// Not in a call, or a receiver that does not resolve
+		assertNull(signatureHelpAfterTyping("    if (|\n"));
+		assertNull(signatureHelpAfterTyping("    nothing.describe(|\n"));
+		// The names that fit the parameter come first: total is an int, item is not
+		List<CompletionItem> items = completeAfterTyping("    return item.describe(\"x\", |\n");
+		assertTrue(find(items, "total").getSortText().compareTo(find(items, "item").getSortText()) < 0);
 	}
 
 	@Test

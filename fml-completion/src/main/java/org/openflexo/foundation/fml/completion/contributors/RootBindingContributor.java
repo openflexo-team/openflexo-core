@@ -1,5 +1,6 @@
 package org.openflexo.foundation.fml.completion.contributors;
 
+import java.lang.reflect.Type;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +32,8 @@ public class RootBindingContributor implements CompletionContributor {
 	/** The nearest scope comes first: a local variable before a property of the model */
 	private static final double FIRST = 30;
 	private static final double LAST = 10;
+	/** The name has the type that the parameter expects */
+	private static final double FITS = 15;
 
 	/** Still resolved, but the arguments are written by their name (spec 7.2.1) */
 	private static final String DEPRECATED_NAME = "parameters";
@@ -51,6 +54,8 @@ public class RootBindingContributor implements CompletionContributor {
 		if (variables == null) {
 			return;
 		}
+		// In the arguments of a call: the names whose type fits the parameter come first
+		List<Type> expected = context.expectedArgumentTypes();
 		Set<String> seen = new HashSet<>();
 		int rank = 0;
 		for (BindingVariable variable : variables) {
@@ -63,6 +68,10 @@ public class RootBindingContributor implements CompletionContributor {
 			}
 			boolean deprecated = DEPRECATED_NAME.equals(name);
 			double relevance = Math.max(LAST, FIRST - rank++) - (deprecated ? 20 : 0);
+			if (!expected.isEmpty() && variable.getType() != null
+					&& expected.stream().anyMatch(type -> TypeUtils.isTypeAssignableFrom(type, variable.getType()))) {
+				relevance += FITS;
+			}
 			sink.add(FMLCompletion.of(name, Kind.VARIABLE, Insertion.text(context.replaceRange(), name))
 					.withDetail(variable.getType() != null ? TypeUtils.simpleRepresentation(variable.getType()) : null).withRelevance(relevance)
 					.withDeprecated(deprecated));

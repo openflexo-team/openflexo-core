@@ -22,6 +22,8 @@ public final class CompletionContext {
 	private boolean bindableRead;
 	private Type qualifierType;
 	private boolean qualifierTypeRead;
+	private List<CallCandidate> callCandidates;
+	private boolean callCandidatesRead;
 
 	CompletionContext(CompletionRequest request, Site site, LexicalContext lexical) {
 		this.request = request;
@@ -81,6 +83,34 @@ public final class CompletionContext {
 	/** @return a bindable with the binding model and the factory of {@link #bindable()}, that is safe to build bindings on */
 	public Bindable disconnectedBindable() {
 		return bindable() == null ? null : UnitReader.disconnectedFrom(bindable());
+	}
+
+	/** @return the call whose arguments the caret is in ({@code first.greet("a", |}), or null */
+	public LexicalContext.CallSite callSite() {
+		return lexical.call;
+	}
+
+	/** @return what that call may be calling (the overloads), empty when unknown. Computed on first use. */
+	public List<CallCandidate> callCandidates() {
+		if (!callCandidatesRead) {
+			callCandidates = UnitReader.candidatesOf(lexical.call, bindable());
+			callCandidatesRead = true;
+		}
+		return callCandidates;
+	}
+
+	/** @return the types the argument at the caret may have, one for each overload that has such an argument; empty when unknown */
+	public List<Type> expectedArgumentTypes() {
+		List<Type> expected = new java.util.ArrayList<>();
+		if (lexical.call != null) {
+			for (CallCandidate candidate : callCandidates()) {
+				if (candidate.parameters().size() > lexical.call.argumentIndex()
+						&& candidate.parameters().get(lexical.call.argumentIndex()).type() != null) {
+					expected.add(candidate.parameters().get(lexical.call.argumentIndex()).type());
+				}
+			}
+		}
+		return expected;
 	}
 
 	/** @return the tokens of the current statement before the word, without its annotations ({@code public}, {@code abstract}, {@code concept}...) */

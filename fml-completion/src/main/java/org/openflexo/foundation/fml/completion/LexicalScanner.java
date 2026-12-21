@@ -6,7 +6,9 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 
+import org.openflexo.foundation.fml.FMLKeywords;
 import org.openflexo.foundation.fml.completion.LexicalContext.BraceKind;
+import org.openflexo.foundation.fml.completion.LexicalContext.CallSite;
 import org.openflexo.foundation.fml.completion.LexicalContext.Scope;
 
 /**
@@ -69,6 +71,8 @@ final class LexicalScanner {
 		List<String> statement = new ArrayList<>();
 		String lastEndedTop = null;
 		int paren = 0;
+		// The open parentheses of the statement: the index of the token that opens each, and the commas met since
+		Deque<int[]> openParens = new ArrayDeque<>();
 		int square = 0;
 		boolean nonCode = false;
 		int lastTokenEnd = -1;
@@ -138,12 +142,14 @@ final class LexicalScanner {
 					stack.peek().lastEndedKeyword = keyword;
 				}
 				statement.clear();
+				openParens.clear();
 				i++;
 			}
 			else if (c == '{') {
 				String keyword = keywordOf(statement);
 				stack.push(new Frame(scopeOf(statement), keyword));
 				statement.clear();
+				openParens.clear();
 				paren = 0;
 				square = 0;
 				i++;
@@ -162,6 +168,7 @@ final class LexicalScanner {
 					}
 				}
 				statement.clear();
+				openParens.clear();
 				paren = 0;
 				square = 0;
 				i++;
@@ -169,9 +176,16 @@ final class LexicalScanner {
 			else {
 				if (c == '(') {
 					paren++;
+					openParens.push(new int[] { statement.size(), 0 });
 				}
 				else if (c == ')') {
 					paren = Math.max(0, paren - 1);
+					if (!openParens.isEmpty()) {
+						openParens.pop();
+					}
+				}
+				else if (c == ',' && !openParens.isEmpty()) {
+					openParens.peek()[1]++;
 				}
 				else if (c == '[') {
 					square++;
@@ -196,8 +210,39 @@ final class LexicalScanner {
 		String lastEnded = stack.isEmpty() ? lastEndedTop : stack.peek().lastEndedKeyword;
 		stack.descendingIterator().forEachRemaining(f -> scopes.add(f.scope));
 		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt,
-				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, square,
+				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, callOf(statement, openParens), square,
 				lastEnded, topLevel);
+	}
+
+	/** The call that the innermost open parenthesis is the argument list of: {@code name(} not preceded by a keyword ({@code if (}, {@code where (}) */
+	private static CallSite callOf(List<String> statement, Deque<int[]> openParens) {
+		if (openParens.isEmpty()) {
+			return null;
+		}
+		int open = openParens.peek()[0];
+		if (open < 1 || open > statement.size() - 1 || !isName(statement.get(open - 1)) || FMLKeywords.isKeyword(statement.get(open - 1))) {
+			return null;
+		}
+		String qualifier = null;
+		if (open >= 3 && ".".equals(statement.get(open - 2))) {
+			String before = glue(statement.subList(0, open - 2));
+			String path = before + ".";
+			qualifier = path.substring(startOfQualifier(path, path.length() - 1), path.length() - 1);
+			qualifier = qualifier.isEmpty() ? null : qualifier;
+		}
+		return new CallSite(statement.get(open - 1), qualifier, openParens.peek()[1]);
+	}
+
+	/** The tokens written back with no space, except between two words, which would run together ({@code return item} is not {@code returnitem}) */
+	private static String glue(List<String> tokens) {
+		StringBuilder sb = new StringBuilder();
+		for (String token : tokens) {
+			if (sb.length() > 0 && !token.isEmpty() && isIdentPart(sb.charAt(sb.length() - 1)) && isIdentPart(token.charAt(0))) {
+				sb.append(' ');
+			}
+			sb.append(token);
+		}
+		return sb.toString();
 	}
 
 	private static boolean isOperator(String token) {

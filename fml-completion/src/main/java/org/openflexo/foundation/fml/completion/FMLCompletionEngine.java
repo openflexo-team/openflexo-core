@@ -85,6 +85,28 @@ public class FMLCompletionEngine {
 		return rank(context.site(), context.prefix(), new ArrayList<>(proposals.values()));
 	}
 
+	/**
+	 * What the call whose arguments the caret is in could be calling, to show beside the caret; null when the caret is not in the arguments of a
+	 * call that resolves
+	 */
+	public SignatureHelp signatureHelp(CompletionRequest request) {
+		CompletionContext context = ContextAnalyzer.analyze(request);
+		if (context.site() == Site.NONE || context.callSite() == null) {
+			return null;
+		}
+		int index = context.callSite().argumentIndex();
+		List<SignatureHelp.Signature> signatures = new ArrayList<>();
+		int active = -1;
+		for (CallCandidate candidate : context.callCandidates()) {
+			if (active < 0 && candidate.parameters().size() > index) {
+				active = signatures.size();
+			}
+			signatures.add(new SignatureHelp.Signature(candidate.label(),
+					candidate.parameters().stream().map(CallCandidate.Parameter::label).toList(), candidate.documentation()));
+		}
+		return signatures.isEmpty() ? null : new SignatureHelp(signatures, Math.max(active, 0), index);
+	}
+
 	private CompletionResult rank(Site site, String prefix, List<FMLCompletion> candidates) {
 		List<Scored> kept = new ArrayList<>();
 		for (FMLCompletion c : candidates) {

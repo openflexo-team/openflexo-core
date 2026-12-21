@@ -22,6 +22,8 @@ import org.eclipse.lsp4j.DocumentSymbol;
 import org.eclipse.lsp4j.DocumentSymbolParams;
 import org.eclipse.lsp4j.SymbolInformation;
 import org.eclipse.lsp4j.Hover;
+import org.eclipse.lsp4j.SignatureHelp;
+import org.eclipse.lsp4j.SignatureHelpParams;
 import org.eclipse.lsp4j.HoverParams;
 import org.eclipse.lsp4j.Location;
 import org.eclipse.lsp4j.LocationLink;
@@ -33,6 +35,7 @@ import org.eclipse.lsp4j.services.TextDocumentService;
 import org.openflexo.foundation.lsp.navigation.FMLNavigation;
 import org.openflexo.foundation.lsp.navigation.FMLOutline;
 import org.openflexo.foundation.lsp.server.providers.CompletionProvider;
+import org.openflexo.foundation.lsp.server.providers.SignatureHelpProvider;
 import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 import org.openflexo.foundation.lsp.server.providers.HoverProvider;
 import org.openflexo.foundation.lsp.server.providers.RenameProvider;
@@ -58,6 +61,7 @@ public class FMLTextDocumentService implements TextDocumentService{
     private Map<String, String> documents = new ConcurrentHashMap<>();
     														
     private final CompletionProvider completionProvider;
+    private final SignatureHelpProvider signatureHelpProvider;
     private HoverProvider hoverProvider = new HoverProvider();
     private RenameProvider renameProvider = new RenameProvider();
     
@@ -72,6 +76,7 @@ public class FMLTextDocumentService implements TextDocumentService{
     public FMLTextDocumentService(FMLWorkspace workspace){
         this.workspace = workspace;
         this.completionProvider = new CompletionProvider(workspace);
+        this.signatureHelpProvider = new SignatureHelpProvider(workspace);
     }
     
     /**
@@ -104,6 +109,14 @@ public class FMLTextDocumentService implements TextDocumentService{
     @Override
     public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(CompletionParams params) {
     	return completionProvider.provide(params, documents);
+    }
+
+    /**
+     * What the call the caret is in could be calling, and its argument at the caret (CORE-F-42)
+     */
+    @Override
+    public CompletableFuture<SignatureHelp> signatureHelp(SignatureHelpParams params) {
+        return signatureHelpProvider.provide(params, documents);
     }
 
     /**

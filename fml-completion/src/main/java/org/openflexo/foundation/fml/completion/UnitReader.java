@@ -3,20 +3,26 @@ package org.openflexo.foundation.fml.completion;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 import org.openflexo.connie.Bindable;
 import org.openflexo.connie.BindingFactory;
 import org.openflexo.connie.BindingModel;
 import org.openflexo.connie.DataBinding;
+import org.openflexo.connie.BindingVariable;
 import org.openflexo.connie.DefaultBindable;
+import org.openflexo.connie.binding.Function.FunctionArgument;
+import org.openflexo.connie.binding.FunctionPathElement;
 import org.openflexo.foundation.fml.CreationScheme;
 import org.openflexo.foundation.fml.DeletionScheme;
 import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.FlexoConcept;
 import org.openflexo.foundation.fml.VirtualModel;
 import org.openflexo.foundation.fml.FlexoBehaviour;
+import org.openflexo.foundation.fml.binding.FlexoBehaviourPathElement;
 import org.openflexo.foundation.fml.completion.LexicalContext.BraceKind;
+import org.openflexo.foundation.fml.completion.LexicalContext.CallSite;
 import org.openflexo.foundation.fml.completion.LexicalContext.Scope;
 import org.openflexo.foundation.fml.controlgraph.FMLControlGraph;
 
@@ -161,6 +167,38 @@ final class UnitReader {
 			// the model
 			binding.delete();
 		}
+	}
+
+	/**
+	 * @return what a call may be calling: the behaviours and the methods of that name that the binding factory finds accessible on the type of
+	 *         the receiver; empty for a bare call (a behaviour of the same instance is called on {@code this}), or when the receiver does not
+	 *         resolve
+	 */
+	static List<CallCandidate> candidatesOf(CallSite call, Bindable context) {
+		List<CallCandidate> candidates = new ArrayList<>();
+		if (call == null || call.qualifier() == null || context == null) {
+			return candidates;
+		}
+		Type type = typeOf(call.qualifier(), context);
+		Bindable disconnected = disconnectedFrom(context);
+		if (type == null || disconnected.getBindingFactory() == null) {
+			return candidates;
+		}
+		for (FunctionPathElement<?> element : disconnected.getBindingFactory()
+				.getAccessibleFunctionPathElements(new BindingVariable("temp", type), disconnected)) {
+			if (!call.name().equals(element.getMethodName())) {
+				continue;
+			}
+			List<CallCandidate.Parameter> parameters = new ArrayList<>();
+			for (FunctionArgument argument : element.getFunctionArguments()) {
+				parameters.add(new CallCandidate.Parameter(argument.getArgumentName(), argument.getArgumentType()));
+			}
+			Supplier<String> documentation = element instanceof FlexoBehaviourPathElement behaviourElement
+					? () -> behaviourElement.getFlexoBehaviour().getDescription()
+					: null;
+			candidates.add(new CallCandidate(call.name(), parameters, element.getType(), documentation));
+		}
+		return candidates;
 	}
 
 	static Bindable disconnectedFrom(Bindable context) {

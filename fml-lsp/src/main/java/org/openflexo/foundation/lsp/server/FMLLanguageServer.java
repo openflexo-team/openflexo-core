@@ -9,6 +9,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.IntConsumer;
 
 import org.eclipse.lsp4j.CompletionOptions;
+import org.eclipse.lsp4j.SignatureHelpOptions;
 import org.eclipse.lsp4j.DidChangeWatchedFilesRegistrationOptions;
 import org.eclipse.lsp4j.FileSystemWatcher;
 import org.eclipse.lsp4j.InitializeParams;
@@ -108,6 +109,8 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
         // Completion support (CORE-F-42): the dot opens a member; the documentation is resolved on demand
         CompletionOptions completionOptions = new CompletionOptions(true, java.util.Arrays.asList("."));
         capabilities.setCompletionProvider(completionOptions);
+        // The arguments of a call: opened by the parenthesis, followed by the commas
+        capabilities.setSignatureHelpProvider(new SignatureHelpOptions(java.util.Arrays.asList("(", ",")));
         
         capabilities.setHoverProvider(true);                         // Hover support
         

@@ -2401,6 +2401,14 @@ be reused by the server.
   platform; the documentation is the code. A request with no unit has no template. The editor no longer has its own: its two shorthand caches only
   keep the comment completions (`TODO:`, `FIXME:`), and it drops the keyword that a template replaces. Two proposals are the same only if they have the
   same label, kind, detail and text. The `*_template.description` keys (HTML) are no longer used by the code.
+- Slice 8, the arguments of a call: the scanner finds the call the caret is in (what is called, the expression it is called on, the argument the caret is
+  in; a keyword followed by a parenthesis, `if (`, `where (`, is not a call). The unit says what it could be calling: the behaviours and methods of that name
+  on the type of the receiver, one candidate per overload (a bare call calls nothing: a behaviour of the same instance is called on `this`). In the
+  arguments the names whose type fits the parameter come first (`first.describe(label, count`: `label` for the first, `count` for the second). The engine
+  answers `signatureHelp`: the overloads, the first that has an argument at the caret being the active one, and the argument. The language server
+  announces `(` and `,` as triggers of `textDocument/signatureHelp`. Not done: the editor does not show the signature (RSyntaxTextArea has its own
+  parameter assistance); the technology actions with named arguments (`DIAGRAM::AddShape(name = …)`, spec 10.10.1) and the arguments of `new` are not
+  completed; a comma inside a generic type of an argument counts as a separator.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
@@ -2411,7 +2419,7 @@ be reused by the server.
   trigger (no contributor yet). Fixed afterwards: the scope after an unfinished line earlier in the file (the lookup by names, above). Also open: a local declared after the caret is visible (the binding
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
-- Not done: the other contributors that read the unit (the arguments of a call, annotations, `select … where`, the types of the technology
+- Not done: the other contributors that read the unit (annotations, `select … where`, the types of the technology
   adapters declared with `use`, a Java type the unit does not import, with its import added), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
   localization of the texts of the proposals, the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
 
