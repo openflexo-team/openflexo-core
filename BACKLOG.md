@@ -1943,7 +1943,7 @@ over stdio and over a socket, and with Emacs 29 (eglot, configured with the comm
 need one); the distribution carries the whole runtime classpath of `fml-lsp` (about 40 MB), although the server only needs lsp4j and
 `FMLKeywords` today.
 
-### CORE-F-35 — The FML language server analyses FML: parsing, semantics, imports, diagnostics (standalone mode)  ·  `IN PROGRESS`
+### CORE-F-35 — The FML language server analyses FML: parsing, semantics, imports, diagnostics (standalone mode)  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#162](https://github.com/openflexo-team/openflexo-core/issues/162)
 
@@ -2094,6 +2094,13 @@ thread through `FMLWorkspace.query`, after the analysis of the document still pe
   VS Code extension (`VSCODE-F-5` in openflexo-vscode); `documentSymbol` is built from it.
 - Not done: `new Core::init()` (the concept and the creation scheme) is not tested; the local variables of a behaviour; requests wait
   behind the analyses in the model thread, with no time limit and without honouring `$/cancelRequest`.
+
+**Resolution (2026-12-21).** The three phases are done (diagnostics, several units, navigation), checked by the user in VS Code. Closed
+with the user; what was left out goes to entries of their own: the workspace of the server (the imports added by `manageImports`, the
+copies under `build/` or `bin/`, the resource centers of the classpath) is `CORE-F-39`; the follow-up of the navigation and of the file
+events (`new Core::init()`, local variables, expressions in annotations, a comment on the line of its declaration, requests waiting behind
+the analyses, a unit directory reported before its file, a client without file events) is `CORE-F-40`; find references and a rename across
+units is `CORE-F-41`; contextual completion stays `UI-F-5` (openflexo-ui); a deleted unit is `CORE-D-111`.
 
 ### CORE-F-36 — The language server gets its service manager instead of creating it; `LSPService` becomes the one entry point, opt-in  ·  `DONE`
 
@@ -2256,3 +2263,52 @@ options of its manifest, it answers `initialize`; `--version` prints the version
 **Resolution (2026-12-18).** Met: `openflexo-vscode-3.0` fetches the `dist` zip of `3.0-SNAPSHOT` anonymously from Artifactory, checks
 every jar against `fml-lsp.json`, starts the server with the main class and the JVM options of the manifest, and its end-to-end test gets
 the diagnostics of the server in VS Code (builds #2 to #4, `VSCODE-F-3`).
+
+### CORE-F-39 — The workspace of the FML language server: imports written back, copies and classpath resource centers  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#172](https://github.com/openflexo-team/openflexo-core/issues/172)
+
+**Problem (2026-12-21, left out of `CORE-F-35`).** Three behaviours of the workspace of the standalone server, noted since phase 1:
+- the imports that `manageImports` adds to the model during an analysis are not written back to the buffer (the integrated editor prints
+  the text again), so the text of the editor and the model differ;
+- a workspace folder is a whole resource center: opening the root of a repository also loads the copies of the units under `build/` or
+  `bin/`, with the same URIs, and which one an import reaches depends on the order of discovery;
+- the resource centers declared on the classpath (those of the core, of the adapters) are loaded too, with their own units.
+
+**Options (not decided).** For the imports: propose them as a quick fix or an edit (`workspace/applyEdit`) rather than changing the buffer
+unasked. For the copies: leave out the output folders of the build tools (a setting, or `.gitignore`), or warn when two units share a URI.
+For the classpath: keep them (the units of the adapters may be imported) or load them lazily.
+
+**Acceptance criteria.** To be written once the options are chosen with the user.
+
+### CORE-F-40 — FML language server: follow-up of the navigation and of the file events  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#173](https://github.com/openflexo-team/openflexo-core/issues/173)
+
+**Problem (2026-12-21, left out of `CORE-F-35`).** What phases 2 and 3 left aside:
+- go to definition is not tested on `new Core::init()` (the concept and the creation scheme), and gives nothing on the local variables of
+  a behaviour;
+- the expressions written in annotations (`visible=`, `enable=`, `@Renderer`, `@Inspector(derived=...)`) are not navigated: only the
+  `DataBinding` PAMELA properties are read (some of these are stored as metadata, and their getters have side effects);
+- a documentation comment on the line of its declaration (`/** d */ concept X`) is not read by the hover;
+- the requests (hover, definition, outline) wait behind the analyses in the model thread, with no time limit, and do not honour
+  `$/cancelRequest`;
+- a unit directory reported before its file is written is looked up again only at the next event inside it;
+- with a client that reports no file event, a unit changed on the disk after it was loaded through an import takes that disk text as its last
+  text when it is opened (the change is merged without marking it modified, and the other open documents are not analysed again).
+
+**Acceptance criteria.** Each point fixed or decided with the user, with a test through the protocol where it can be written.
+
+### CORE-F-41 — FML language server: find references, and a rename across units  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#174](https://github.com/openflexo-team/openflexo-core/issues/174)
+
+**Problem (2026-12-21, left out of `CORE-F-35`).** The server finds where an object is declared (go to definition), not where it is used,
+and its rename replaces text in the open document only (a provider older than the analysis).
+
+**Goal (not decided).** `textDocument/references`: the uses of a concept, property or behaviour in the units of the workspace (types,
+`extends`, expressions); `textDocument/rename` (with `prepareRename`): the same uses rewritten, in every unit, as a `WorkspaceEdit`. The
+model of the platform (references by URI, the pretty-print of the units) is to be studied first: a rename may need the refactoring of the
+integrated editor.
+
+**Acceptance criteria.** To be written once the approach is chosen with the user.
