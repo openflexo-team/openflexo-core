@@ -1,0 +1,12 @@
+// The FML completion engine (CORE-F-42): what can be written at a place of an FML text. It knows neither Swing, nor RSyntaxTextArea,
+// nor lsp4j: the language server (fml-lsp) and the integrated editor (fml-technologyadapter-ui) are thin adapters on top of it.
+dependencies {
+  // openflexo dep
+  api project(':flexo-foundation')
+  // the last parsed node of the unit is part of a request
+  api project(':fml-parser')
+
+  // testing dep
+  testImplementation project(':flexo-foundation-test')
+  testImplementation project(':flexo-test-resources')
+}

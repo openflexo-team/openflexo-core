@@ -2312,3 +2312,55 @@ model of the platform (references by URI, the pretty-print of the units) is to b
 integrated editor.
 
 **Acceptance criteria.** To be written once the approach is chosen with the user.
+
+### CORE-F-42 — A completion engine shared by the FML language server and the integrated FML editor  ·  `IN PROGRESS`
+
+**GitHub:** [openflexo-team/openflexo-core#175](https://github.com/openflexo-team/openflexo-core/issues/175)
+
+**Problem (2026-12-21).** The two completions of FML share nothing. The integrated editor (`org.openflexo.fml.rstasupport` of
+`fml-technologyadapter-ui`, `UI-F-5`) mixes the analysis of the caret context (`CompletionContext`), the production of the proposals and the
+RSyntaxTextArea presentation in about 25 classes, and inherits from a Java editor. The language server (`CompletionProvider` of `fml-lsp`)
+proposes every `FMLKeywords` and one snippet, whatever the context. Each improvement has to be written twice, and the editor one cannot
+be reused by the server.
+
+**Goal.** One neutral completion engine in the core, which knows nothing of Swing, RSyntaxTextArea or lsp4j; each front end is a thin adapter.
+
+**Design (proposed with the user, 2026-12-21; the three points of "Decided" confirmed the same day).**
+- **Request**: unit, root node of the last parse, text, character offset, trigger (invoked, character, retrigger), cancellation token.
+- **Context** (`CompletionContext`), computed once per request: the `Site` (unit top level, import, `use`, concept body, behaviour
+  signature, statement, expression, member after a dot, type, annotation name or value, `select … from`, `select … where`, lambda body...), the
+  prefix, the range to replace, the qualifier of a binding path and its type, the `Bindable` (binding model and factory), the enclosing object.
+- **Contributors** (`CompletionContributor`, a service found through `ServiceLoader`, optionally contributed by a technology adapter): each
+  declares its `Site`s and writes into a sink. A case to complete is one `Site` and one contributor, tested alone. The `*PathElementCompletion`
+  classes of the editor become contributors.
+- **Neutral result** (`FMLCompletion`): label, kind, detail, documentation resolved on demand, insertion (range plus a template of segments:
+  text, numbered placeholder, cursor; rendered as an LSP snippet or as an RSyntaxTextArea template), additional edits (automatic import),
+  relevance, filter text, deprecated flag. Ordering, filtering by prefix and the cap on the number of items are done by the engine, so
+  that both fronts agree.
+- **Front ends**: the server maps a request through `FMLWorkspace.query` and the items to `CompletionItem` (with `completionItem/resolve`,
+  trigger characters `.` `(` `@` `<`, `$/cancelRequest`); the editor wraps the items in one `AbstractCompletion` class chosen by kind.
+- **Text being typed** (`a.|`, `foo(|`) does not parse: the engine works on the last good parse plus a lexical reading of the text between
+  the node and the caret (prefix, qualifier, open parentheses).
+
+**Decided (2026-12-21).**
+1. Where it lives: a new module `fml-completion` of `openflexo-core` (`api` on `fml-parser` and `flexo-foundation`; no lsp4j, no Swing).
+2. Split of the records: this entry for the engine, `UI-F-5` for the editor adapter and the cases of the editor, which depend on it.
+3. Incomplete text: last good parse plus a lexical scan (a placeholder identifier and a re-parse stays an option if the scan is not enough).
+
+**Progress (2026-12-21).** Slice 1 is in the module `fml-completion`: the neutral API (`CompletionRequest`, `CompletionContext`, `Site`,
+`CompletionContributor`, `FMLCompletion`, `Insertion`/`Segment`, `CompletionResult`), `FMLCompletionEngine` (ranking by prefix and relevance, cap,
+cancellation, a failing contributor isolated), the lexical scanner that finds the `Site` of a text that does not parse, and `KeywordContributor`
+(the keywords valid at the caret, from the grammar: order of the header groups, modifiers, `extends`, `else`/`catch`/`finally`, edition actions
+only where an action is accepted). Not done: the contributors that read the unit (members after a dot, types, behaviours, annotations,
+`select … where`), the `Site`s they need, the front ends (language server, editor), documentation, snippets, automatic import, localization.
+
+**Related.** `UI-F-5` (completion of the integrated editor; this entry replaces its architecture question); `CORE-F-20` (lambdas) and
+`CORE-F-21` (anonymous element of `where`), which add sites to complete; `CORE-F-35` (the workspace and `FMLDocumentQuery` the server adapter
+relies on). Texts shown by the proposals follow `.claude/rules/localization.md`.
+
+**Acceptance criteria.**
+- A headless test per `Site` (text with a caret marker, expected labels) in the module of the engine.
+- The server answers `textDocument/completion` and `completionItem/resolve` through the engine; a test through the protocol covers a
+  context-dependent case (after a dot, a type).
+- The integrated editor completes through the engine (`UI-F-5`); the old `rstasupport` completion classes are removed.
+- Response time measured on a representative model; the new texts localized in English, French and Dutch.

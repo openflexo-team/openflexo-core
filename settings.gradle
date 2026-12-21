@@ -10,5 +10,6 @@ include 'flexo-test-resources',
         'fml-cli',
         'fml-cli-test',
         'fml-lsp',
+        'fml-completion',
         'bug-reporting'
         

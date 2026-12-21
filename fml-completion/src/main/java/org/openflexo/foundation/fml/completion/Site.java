@@ -1,0 +1,28 @@
+package org.openflexo.foundation.fml.completion;
+
+/**
+ * Where the caret is, in terms of what can be written there. A site is the key of the extensibility of the engine: a case to complete is a
+ * site and a {@link CompletionContributor} serving it. A site is added together with its first contributor.
+ */
+public enum Site {
+	/** Before the model of a unit: namespaces, uses, imports, typedefs, then the modifiers and {@code model} */
+	UNIT_TOP_LEVEL,
+	/** In an {@code import} declaration */
+	IMPORT,
+	/** In a {@code use} declaration */
+	USE_DECLARATION,
+	/** Where a member of a model or of a concept begins: modifiers, nested declarations, behaviours, invariants */
+	DECLARATION_BODY,
+	/** After the name of a model or of a concept: its {@code extends} clause */
+	INHERITANCE_CLAUSE,
+	/** Where a statement begins, in the body of a behaviour */
+	STATEMENT,
+	/** In an expression, outside a binding path */
+	EXPRESSION,
+	/** After a dot: a member of what precedes it */
+	BINDING_MEMBER,
+	/** After an at sign: the name of an annotation */
+	ANNOTATION_NAME,
+	/** Nothing is known to be valid here (a comment, a string, a place that is not analysed yet): no proposal */
+	NONE
+}
