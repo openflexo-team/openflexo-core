@@ -35,6 +35,8 @@ public class KeywordContributor implements CompletionContributor {
 	private static final List<String> ACTION_KEYWORDS = List.of("select", "delete", "log", "fire", "notify", "connect", "begin", "match",
 			"end");
 
+	private static final List<String> LITERALS = List.of("true", "false", "null");
+
 	@Override
 	public Set<Site> sites() {
 		return Set.of(Site.UNIT_TOP_LEVEL, Site.IMPORT, Site.USE_DECLARATION, Site.DECLARATION_BODY, Site.INHERITANCE_CLAUSE,
@@ -144,10 +146,20 @@ public class KeywordContributor implements CompletionContributor {
 	}
 
 	private static void expression(CompletionContext context, List<String> out) {
+		if ("delete".equals(context.lastToken())) {
+			return;
+		}
 		out.add("new");
-		out.add("super");
-		if (context.isActionAllowed()) {
-			out.addAll(ACTION_KEYWORDS);
+		if ("throw".equals(context.lastToken())) {
+			return;
+		}
+		out.addAll(LITERALS);
+		// The initial value of a declaration is not in a body: no super, no action
+		if (!context.isAmongDeclarations()) {
+			out.add("super");
+			if (context.isActionAllowed()) {
+				out.addAll(ACTION_KEYWORDS);
+			}
 		}
 	}
 

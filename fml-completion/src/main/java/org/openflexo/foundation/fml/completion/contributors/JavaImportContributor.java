@@ -36,6 +36,9 @@ public class JavaImportContributor implements CompletionContributor {
 	@Override
 	public void contribute(CompletionContext context, CompletionSink sink) {
 		String prefix = context.prefix();
+		if (context.typeExpectation() != CompletionContext.TypeExpectation.ANY) {
+			return;
+		}
 		if (context.qualifier() != null || prefix.length() < MIN_PREFIX || !Character.isUpperCase(prefix.charAt(0))) {
 			return;
 		}

@@ -100,8 +100,7 @@ public class TestTypes extends OpenflexoTestCase {
 
 	@Test
 	public void aReferenceTypeFollowsExtendsNewThrowsAndCatch() throws Exception {
-		for (String typed : new String[] { "  concept Crate extends |", "  concept Crate extends Box, |", "  public int g() throws |",
-				"  public int g() {\n    x = new |\n  }", "  public int g() {\n    try {\n    } catch (|\n  }" }) {
+		for (String typed : new String[] { "  concept Crate extends |", "  concept Crate extends Box, |", "  public int g() {\n    x = new |\n  }" }) {
 			CompletionResult r = complete(SHOP.replace(MEMBER, typed + "\n" + MEMBER));
 			List<String> labels = labels(r);
 			assertTrue(typed + " " + describe(r), labels.containsAll(List.of("Box", "Part", "ConceptB", "List", "String")));

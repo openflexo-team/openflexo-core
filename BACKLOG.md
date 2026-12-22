@@ -422,20 +422,62 @@ The syntax must stay compatible: existing FML keeps its meaning and is not migra
 - A generic concept and its instances survive a save and a reload.
 - `fmlscript` tests prove representative examples by running them.
 
-### CORE-F-24 — Extend the listen behaviour to objects outside FML (resources, technology adapter objects)  ·  `TODO`
+### CORE-F-24 — Generalise listen to notifications from technology adapter resources  ·  `TODO`
 
 **GitHub:** [openflexo-team/openflexo-core#144](https://github.com/openflexo-team/openflexo-core/issues/144)
 
 **Problem.** The `listen` behaviour only reacts to events of FML itself. `listen EventType from expression { … }` is implemented (`EventListener` in flexo-foundation, started by `FMLRunTimeEngine`, exercised by the `PingPong` model), but the expression after `from` must designate a `VirtualModelInstance`, and the events are `FlexoEvent`s declared in FML and raised with `fire`. FML cannot listen to a resource, nor to an object of a technology adapter, and therefore cannot react to a change that comes from outside FML.
 
-Verified on the current `3.0` branch: `listen` is not only in the grammar, it runs between virtual model instances. The limit is the kind of object that can be listened to. No existing backlog entry covers it.
+Current semantics, verified in the code of the `3.0` branch: the received event is the variable `evt`; a listener matches its event type and its sub-types; every matching listener runs, even when another one fails.
 
-**Goal.** Extend `listen` so that a behaviour can listen to an object that is not a `VirtualModelInstance`, typically a resource or an object managed by a technology adapter, in order to track the modifications and events that come from that object, usually from outside FML.
+**Goal.** Generalise `listen` so that a behaviour can react to notifications coming from resources of technology adapters (and their objects).
 
-**Open questions.** Nothing is decided yet; the design is part of this entry.
+**Syntax sketches** (not prescriptive, to be discussed; it must be consistent with the rest of FML).
+
+One listener per notification type, as today:
+
+```
+listen OWLClassAdded from myOntology {
+    // some code
+}
+```
+
+One block per listened object, dispatching on the notification type:
+
+```
+listen myOntology {
+    OWLClassAdded classAdded :
+        // some code
+        log "New class : " + classAdded.owlClass;
+        break;
+    ResourceChanged event : {
+        // some code
+    }
+}
+```
+
+A variant of the second one close to `catch (Type name) { … }`, since FML has neither `switch` nor `break`:
+
+```
+listen myOntology {
+    on (OWLClassAdded classAdded) {
+        log "New class : " + classAdded.owlClass;
+    }
+    on (ResourceChanged event) {
+        // some code
+    }
+}
+```
+
+**Questions to be discussed.**
+1. **Declaration of notification types.** How does a technology adapter declare the notification types it emits, and attach them to some of its resources (or objects)? What data does each type carry? Are they `FlexoEvent`s, with a hierarchy (`OWLClassAdded` a sub-type of `ResourceChanged`)?
+2. **Several matching notifications.** What happens when one change on a resource matches several handled types, for example `ResourceChanged` and `OWLClassAdded` on an ontology? All of them run (current behaviour between listeners), only the most specific one, or the first in textual order? Is `break` needed, and in which order are they run?
+3. **Notification variable.** How is a local variable declared that represents the notification and its data? Today it is implicitly named `evt`.
+
+**Other open questions.**
 - Listened objects: which first (a resource and its life cycle, a technology adapter object such as a cell, an XML element or a diagram shape, a `FlexoConceptInstance`). A before/after FML example is to be written.
-- Event mechanism: whether `listen` relies on the `PropertyChangeSupport` of the objects (`FlexoObservable` is to be deprecated). How the event is designated: a property name, an FML event type, or an event type declared by the technology adapter. Whether an adapter declares the events it emits.
-- Syntax: whether `listen EventType from expression` stays valid for a non-FML object, and whether a generic "property of this object changed" event is needed. The syntax is left open.
+- Event mechanism: whether `listen` relies on the `PropertyChangeSupport` of the objects (`FlexoObservable` is to be deprecated).
+- Syntax: whether `listen EventType from expression` stays valid for a non-FML object, and whether a generic "property of this object changed" event is needed.
 - Life cycle: when listening starts and stops (registration of the instance, load or unload of the listened resource, release), and how leaks of listeners are avoided.
 - Threading: events of an adapter often arrive from another thread (for example the directory watcher). On which thread the behaviour runs, and how events are serialized.
 - Runtime errors: a failure inside a listener should follow the rules of `CORE-F-11` (`EventListenerFailedException`, reported once).
@@ -2488,6 +2530,14 @@ be reused by the server.
   server), by name. After `import`, the whole `["uri"];`, the address in detail; where a type or an expression is written, once two letters are typed
   (the first a capital), the name of a model that the unit does not import, with its `import` added. Nothing is loaded, so the concepts of a model that
   is not imported are not proposed, nor is the address completed inside `["…"]`, nor the named imports (`import VirtualModel Name from …`).
+- Slice 16, gaps found by probing the engine (2026-12-22): `true`, `false`, `null` in expressions; the initial value of a property and the default value
+  of an argument; types after `instanceof` and `as`; only events after `fire new`, exceptions after `throw new`, exceptions and built-in error types in
+  `catch` and `throws`, what has instances after `select`; `get` and `set` templates in the braces of a property, and where a member begins
+  the whole `get property` and `get/set property` (spec 6.7); nothing after a name or a value
+  (a site of its own, so that the help on a call stays), only instances after `delete`, only `new` and errors after `throw`. Enum values are not
+  proposed: FML cannot write them yet (`CORE-F-3`). Left of the same probe: `listen`, what follows a signature (`throws`, `with`), the arguments of a
+  creation scheme, the templates of the other statements and declarations, the expected type outside the arguments of a call, the non-public Java
+  members, and in the integrated editor only: the Java packages after `import`, `TODO:`/`FIXME:` and the tags of documentation comments.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

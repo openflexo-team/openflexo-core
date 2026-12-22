@@ -76,6 +76,25 @@ public class TestTemplates extends OpenflexoTestCase {
 	}
 
 	@Test
+	public void thePropertiesDefinedByTheirBehaviours() throws Exception {
+		List<FMLCompletion> snippets = snippets(MEMBER, "  |\n" + MEMBER);
+		FMLCompletion get = only(snippets, "get property");
+		FMLCompletion getSet = only(snippets, "get/set property");
+		assertEquals("String propertyName {\n\tString get() {\n\t\t\n\t}\n};", get.insertion().plainText());
+		assertEquals("String propertyName {\n\tString get() {\n\t\t\n\t}\n\tset(String value) {\n\t\t\n\t}\n};",
+				getSet.insertion().plainText());
+		// What is inserted parses, in a model and in a concept, once the getter returns a value
+		for (FMLCompletion property : List.of(get, getSet)) {
+			String code = property.insertion().plainText().replaceFirst("get\\(\\) \\{\n\t\t", "get() {\n\t\treturn \"x\";");
+			String text = "model Shop {\n" + code + "\n  concept Box {\n" + code.replace("propertyName", "other") + "\n  }\n}\n";
+			FMLCompilationUnit unit = new FMLCompilationUnitParser().parse(text, resource.getCompilationUnit().getFMLModelFactory(), m -> null,
+					true);
+			assertNotNull(unit.getVirtualModel().getAccessibleProperty("propertyName"));
+			assertNotNull(unit.getVirtualModel().getFlexoConcept("Box").getAccessibleProperty("other"));
+		}
+	}
+
+	@Test
 	public void noSkeletonOfAConceptAfterAbstractNorInAStatement() throws Exception {
 		assertTrue(snippets(MEMBER, "  abstract |\n" + MEMBER).isEmpty());
 		assertFalse(labels(snippets(RETURN, "    |")).contains("concept"));

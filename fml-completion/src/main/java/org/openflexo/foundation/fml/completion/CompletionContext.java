@@ -116,6 +116,44 @@ public final class CompletionContext {
 		disconnected = UnitReader.withBindingModel(disconnected, candidateModel);
 	}
 
+	/** What a reference type must be, according to what precedes it */
+	public enum TypeExpectation {
+		/** Any type */
+		ANY,
+		/** After {@code fire new} */
+		EVENT,
+		/** After {@code throw new} */
+		EXCEPTION,
+		/** In a {@code catch} or a {@code throws}: an exception or a built-in error type */
+		EXCEPTION_OR_ERROR,
+		/** After {@code select}: what has instances */
+		CONCEPT
+	}
+
+	public TypeExpectation typeExpectation() {
+		List<String> t = lexical.statement;
+		if (site != Site.REFERENCE_TYPE || t.isEmpty()) {
+			return TypeExpectation.ANY;
+		}
+		String last = t.get(t.size() - 1);
+		String before = t.size() > 1 ? t.get(t.size() - 2) : null;
+		if ("new".equals(last)) {
+			return "fire".equals(before) ? TypeExpectation.EVENT : "throw".equals(before) ? TypeExpectation.EXCEPTION : TypeExpectation.ANY;
+		}
+		if ("select".equals(last) || "unique".equals(last) && "select".equals(before)) {
+			return TypeExpectation.CONCEPT;
+		}
+		if ("(".equals(last) && "catch".equals(before) || t.contains("throws")) {
+			return TypeExpectation.EXCEPTION_OR_ERROR;
+		}
+		return TypeExpectation.ANY;
+	}
+
+	/** @return the type written before the braces of the property the caret is in ({@link Site#PROPERTY_BLOCK}) */
+	public String propertyBlockType() {
+		return lexical.scopes.isEmpty() ? null : lexical.scopes.get(lexical.scopes.size() - 1).introducer();
+	}
+
 	/** @return what the caret writes about a technology adapter ({@code ALIAS::|}), or null */
 	public LexicalContext.TechnologyRef technology() {
 		return lexical.technology;

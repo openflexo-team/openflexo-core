@@ -9,7 +9,11 @@ import org.openflexo.connie.Bindable;
 import org.openflexo.connie.BindingModel;
 import org.openflexo.connie.BindingVariable;
 import org.openflexo.connie.type.TypeUtils;
+import org.openflexo.foundation.fml.FlexoConceptInstanceType;
+import org.openflexo.foundation.fml.FlexoEnumType;
+import org.openflexo.foundation.fml.FlexoException;
 import org.openflexo.foundation.fml.completion.CompletionContext;
+import org.openflexo.foundation.fml.rt.error.FMLError;
 import org.openflexo.foundation.fml.completion.CompletionContributor;
 import org.openflexo.foundation.fml.completion.CompletionSink;
 import org.openflexo.foundation.fml.completion.FMLCompletion;
@@ -66,6 +70,10 @@ public class RootBindingContributor implements CompletionContributor {
 			if (name == null || !seen.add(name)) {
 				continue;
 			}
+			if ("delete".equals(context.lastToken()) && !isInstance(variable.getType())
+					|| "throw".equals(context.lastToken()) && !isRaisable(variable.getType())) {
+				continue;
+			}
 			boolean deprecated = DEPRECATED_NAME.equals(name);
 			double relevance = Math.max(LAST, FIRST - rank++) - (deprecated ? 20 : 0);
 			if (!expected.isEmpty() && variable.getType() != null
@@ -76,5 +84,19 @@ public class RootBindingContributor implements CompletionContributor {
 					.withDetail(variable.getType() != null ? TypeUtils.simpleRepresentation(variable.getType()) : null).withRelevance(relevance)
 					.withDeprecated(deprecated));
 		}
+	}
+
+	/** What may be deleted: an instance of a concept (not a value of an enum) */
+	private static boolean isInstance(Type type) {
+		return type instanceof FlexoConceptInstanceType && !(type instanceof FlexoEnumType);
+	}
+
+	/** What may be thrown: an exception, or an error that was caught */
+	private static boolean isRaisable(Type type) {
+		if (type instanceof FlexoConceptInstanceType instanceType) {
+			return instanceType.getFlexoConcept() instanceof FlexoException;
+		}
+		Class<?> raw = type != null ? TypeUtils.getRawType(type) : null;
+		return raw != null && FMLError.class.isAssignableFrom(raw);
 	}
 }

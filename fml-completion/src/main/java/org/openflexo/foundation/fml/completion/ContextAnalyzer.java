@@ -3,18 +3,51 @@ package org.openflexo.foundation.fml.completion;
 import java.util.List;
 import java.util.Set;
 
+import org.openflexo.foundation.fml.FMLKeywords;
+
 
 /** Decides the {@link Site} of a request from the lexical reading of its text */
 final class ContextAnalyzer {
 
 	private static final Set<String> CONTROL_HEADERS = Set.of("if", "while", "for");
 
+	private static final Set<String> OPERANDS = Set.of("this", "super", "true", "false", "null", "int", "short", "long", "float", "double",
+			"char", "byte", "boolean");
+	private static final Set<String> PRIMITIVES = Set.of("int", "short", "long", "float", "double", "char", "byte", "boolean");
+
 	private ContextAnalyzer() {
 	}
 
 	static CompletionContext analyze(CompletionRequest request) {
 		LexicalContext lexical = LexicalScanner.scan(request.text(), request.offset());
-		return new CompletionContext(request, siteOf(lexical), lexical);
+		Site site = siteOf(lexical);
+		if (site == Site.EXPRESSION && endsWithOperand(lexical.statement)) {
+			site = Site.AFTER_OPERAND;
+		}
+		return new CompletionContext(request, site, lexical);
+	}
+
+	/** A name or a value is written: what comes next is an operator, not another name */
+	private static boolean endsWithOperand(List<String> st) {
+		if (st.isEmpty()) {
+			return false;
+		}
+		String last = st.get(st.size() - 1);
+		if (OPERANDS.contains(last) || "\"\"".equals(last)) {
+			return true;
+		}
+		return !last.isEmpty() && Character.isJavaIdentifierPart(last.charAt(0)) && !FMLKeywords.isKeyword(last);
+	}
+
+	/** The braces that follow the type and the name of a property, among the members of a concept */
+	private static boolean isPropertyBlock(LexicalContext lx) {
+		int size = lx.scopes.size();
+		if (size < 2 || lx.scopes.get(size - 2).kind() != LexicalContext.BraceKind.DECLARATIONS) {
+			return false;
+		}
+		LexicalContext.Scope scope = lx.scopes.get(size - 1);
+		String type = scope.introducer();
+		return scope.arity() < 0 && type != null && (!FMLKeywords.isKeyword(type) || PRIMITIVES.contains(type));
 	}
 
 	private static Site siteOf(LexicalContext lx) {
@@ -46,6 +79,12 @@ final class ContextAnalyzer {
 				}
 				return declarationHeaderSite(st, keyword, lx);
 			case BLOCK:
+				if (isPropertyBlock(lx)) {
+					if (st.isEmpty()) {
+						return Site.PROPERTY_BLOCK;
+					}
+					return st.size() == 2 && "set".equals(st.get(0)) && "(".equals(st.get(1)) ? Site.TYPE : Site.NONE;
+				}
 				return blockSite(lx, st, keyword);
 			default:
 				return Site.NONE;
@@ -93,6 +132,10 @@ final class ContextAnalyzer {
 					&& ("(".equals(last) || listSeparator || "required".equals(last))) {
 				return Site.TYPE;
 			}
+		}
+		// The initial value of a property, the default value of an argument
+		if (!lx.braces.isEmpty() && st.contains("=")) {
+			return lx.qualifier != null ? Site.BINDING_MEMBER : Site.EXPRESSION;
 		}
 		if (lx.qualifier == null && ("model".equals(keyword) || "concept".equals(keyword)) && declarationTokens(st) == 2
 				&& isName(st.get(st.size() - 1))) {
@@ -146,7 +189,7 @@ final class ContextAnalyzer {
 		}
 		String last = st.get(st.size() - 1);
 		String beforeLast = st.size() > 1 ? st.get(st.size() - 2) : null;
-		return "new".equals(last) || "select".equals(last) || "unique".equals(last) && "select".equals(beforeLast)
+		return "new".equals(last) || "instanceof".equals(last) || "as".equals(last) || "select".equals(last) || "unique".equals(last) && "select".equals(beforeLast)
 				|| lx.parenDepth == 1 && "(".equals(last) && "catch".equals(beforeLast);
 	}
 

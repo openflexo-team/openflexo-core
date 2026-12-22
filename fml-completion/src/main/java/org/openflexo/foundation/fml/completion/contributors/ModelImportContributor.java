@@ -39,6 +39,10 @@ public class ModelImportContributor implements CompletionContributor {
 			return;
 		}
 		boolean afterImport = context.site() == Site.IMPORT;
+		CompletionContext.TypeExpectation expected = context.typeExpectation();
+		if (expected != CompletionContext.TypeExpectation.ANY && expected != CompletionContext.TypeExpectation.CONCEPT) {
+			return;
+		}
 		String prefix = context.prefix();
 		// Where a name of the unit may be written too: only once it looks like the name of a model, as for the classes of Java
 		if (afterImport ? !context.statementTokens().equals(List.of("import"))

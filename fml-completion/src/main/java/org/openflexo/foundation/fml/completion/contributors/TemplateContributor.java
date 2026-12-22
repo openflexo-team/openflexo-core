@@ -47,7 +47,7 @@ public class TemplateContributor implements CompletionContributor {
 
 	@Override
 	public Set<Site> sites() {
-		return Set.of(Site.DECLARATION_BODY, Site.STATEMENT);
+		return Set.of(Site.DECLARATION_BODY, Site.STATEMENT, Site.PROPERTY_BLOCK);
 	}
 
 	@Override
@@ -58,7 +58,10 @@ public class TemplateContributor implements CompletionContributor {
 		}
 		// A template is a whole declaration or statement: it begins where one begins
 		List<String> tokens = context.statementTokens();
-		if (context.site() == Site.DECLARATION_BODY) {
+		if (context.site() == Site.PROPERTY_BLOCK) {
+			accessors(context, sink, locales);
+		}
+		else if (context.site() == Site.DECLARATION_BODY) {
 			if (!tokens.contains("abstract")) {
 				declarations(context, sink, locales);
 			}
@@ -83,6 +86,12 @@ public class TemplateContributor implements CompletionContributor {
 				text("\n}"));
 		add(context, sink, locales, "enum", "new_enum_template", text("enum "), place(1, "NewEnum"),
 				text(" {\n\tVALUE_1,\n\tVALUE_2,\n\tVALUE_3"), Segment.CURSOR, text("\n}"));
+		// A property defined by its behaviours (spec 6.7): the declaration ends with ";" after the closing brace
+		add(context, sink, locales, "get property", "get_property_template", place(1, "String"), text(" "), place(2, "propertyName"),
+				text(" {\n\t"), place(1, "String"), text(" get() {\n\t\t"), Segment.CURSOR, text("\n\t}\n};"));
+		add(context, sink, locales, "get/set property", "get_set_property_template", place(1, "String"), text(" "),
+				place(2, "propertyName"), text(" {\n\t"), place(1, "String"), text(" get() {\n\t\t"), Segment.CURSOR,
+				text("\n\t}\n\tset("), place(1, "String"), text(" value) {\n\t\t\n\t}\n};"));
 		add(context, sink, locales, "action_scheme()", "new_action_scheme_template", place(1, "Type"), text(" "), place(2, "behaviour_name"),
 				text("() {\n\t"), Segment.CURSOR, text("\n}"));
 		add(context, sink, locales, "create()", "new_anonymous_creation_scheme_template", text("create() {\n\t"), Segment.CURSOR, text("\n}"));
@@ -91,6 +100,13 @@ public class TemplateContributor implements CompletionContributor {
 		add(context, sink, locales, "delete()", "new_anonymous_deletion_scheme_template", text("delete() {\n\t"), Segment.CURSOR, text("\n}"));
 		add(context, sink, locales, "delete::deletion_scheme()", "new_deletion_scheme_template", text("delete::"),
 				place(1, "behaviour_name"), text("() {\n\t"), Segment.CURSOR, text("\n}"));
+	}
+
+	/** The two behaviours of a property defined by {@code get} and {@code set} (spec 6.7) */
+	private void accessors(CompletionContext context, CompletionSink sink, LocalizedDelegate locales) {
+		String type = context.propertyBlockType();
+		add(context, sink, locales, "get", "get_template", place(1, type), text(" get() {\n\t"), Segment.CURSOR, text("\n}"));
+		add(context, sink, locales, "set", "set_template", text("set("), place(1, type), text(" value) {\n\t"), Segment.CURSOR, text("\n}"));
 	}
 
 	private void statements(CompletionContext context, CompletionSink sink, LocalizedDelegate locales) {

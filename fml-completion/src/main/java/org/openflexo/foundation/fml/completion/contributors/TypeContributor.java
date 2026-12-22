@@ -10,6 +10,9 @@ import org.openflexo.connie.type.TypeUtils;
 import org.openflexo.foundation.fml.ElementImportDeclaration;
 import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.FlexoConcept;
+import org.openflexo.foundation.fml.FlexoEnum;
+import org.openflexo.foundation.fml.FlexoEvent;
+import org.openflexo.foundation.fml.FlexoException;
 import org.openflexo.foundation.fml.JavaImportDeclaration;
 import org.openflexo.foundation.fml.TypeDeclaration;
 import org.openflexo.foundation.fml.UseModelSlotDeclaration;
@@ -17,6 +20,7 @@ import org.openflexo.foundation.fml.FlexoRole;
 import org.openflexo.foundation.technologyadapter.ModelSlot;
 import org.openflexo.foundation.fml.VirtualModel;
 import org.openflexo.foundation.fml.completion.CompletionContext;
+import org.openflexo.foundation.fml.completion.CompletionContext.TypeExpectation;
 import org.openflexo.foundation.fml.completion.CompletionContributor;
 import org.openflexo.foundation.fml.completion.CompletionSink;
 import org.openflexo.foundation.fml.completion.FMLCompletion;
@@ -24,6 +28,7 @@ import org.openflexo.foundation.fml.completion.Insertion;
 import org.openflexo.foundation.fml.completion.Kind;
 import org.openflexo.foundation.fml.completion.Site;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
+import org.openflexo.foundation.fml.rt.error.FMLErrorTypes;
 
 /**
  * The type names of the typing space of the unit (spec 4.8), where a type is written: the concepts and models of the unit, those of the models
@@ -55,6 +60,11 @@ public class TypeContributor implements CompletionContributor {
 	@Override
 	public void contribute(CompletionContext context, CompletionSink sink) {
 		Site site = context.site();
+		TypeExpectation expected = context.typeExpectation();
+		if (expected != TypeExpectation.ANY) {
+			restricted(context, sink, expected);
+			return;
+		}
 		boolean primitives = site != Site.REFERENCE_TYPE;
 		if (primitives) {
 			for (String primitive : PRIMITIVES) {
@@ -89,6 +99,35 @@ public class TypeContributor implements CompletionContributor {
 						named.getDeclaredType() != null ? TypeUtils.simpleRepresentation(named.getDeclaredType()) : null, Kind.TYPE,
 						DECLARED_ALIAS);
 			}
+		}
+	}
+
+	/** Only what may be written there: events after {@code fire new}, exceptions, what has instances after {@code select} */
+	private void restricted(CompletionContext context, CompletionSink sink, TypeExpectation expected) {
+		if (expected == TypeExpectation.EXCEPTION_OR_ERROR) {
+			FMLErrorTypes.getImplicitTypes().forEach((name, type) -> add(context, sink, name, null, Kind.TYPE, LANGUAGE));
+		}
+		FMLCompilationUnit unit = context.unit();
+		if (unit == null) {
+			return;
+		}
+		concepts(context, sink, unit, true, new HashSet<>());
+		if (expected == TypeExpectation.CONCEPT) {
+			technologyTypes(context, sink, unit);
+		}
+	}
+
+	private static boolean accepts(TypeExpectation expected, FlexoConcept concept) {
+		switch (expected) {
+			case EVENT:
+				return concept instanceof FlexoEvent;
+			case EXCEPTION:
+			case EXCEPTION_OR_ERROR:
+				return concept instanceof FlexoException;
+			case CONCEPT:
+				return !(concept instanceof FlexoEvent || concept instanceof FlexoException || concept instanceof FlexoEnum);
+			default:
+				return true;
 		}
 	}
 
@@ -128,15 +167,22 @@ public class TypeContributor implements CompletionContributor {
 		}
 		VirtualModel model = unit.getVirtualModel();
 		if (model != null) {
+			TypeExpectation expected = context.typeExpectation();
+			boolean models = expected == TypeExpectation.ANY || expected == TypeExpectation.CONCEPT;
 			double relevance = own ? UNIT : IMPORTED;
-			add(context, sink, model.getName(), null, Kind.MODEL, relevance);
+			if (models) {
+				add(context, sink, model.getName(), null, Kind.MODEL, relevance);
+			}
 			List<VirtualModel> contained = model.getVirtualModels();
-			if (contained != null) {
+			if (contained != null && models) {
 				for (VirtualModel vm : contained) {
 					add(context, sink, vm.getName(), qualifiedName(vm, true), Kind.MODEL, relevance);
 				}
 			}
 			for (FlexoConcept concept : model.getAllFlexoConcepts()) {
+				if (!accepts(expected, concept)) {
+					continue;
+				}
 				// In its own unit a concept is written by its simple name: say where only a nested one is; of another unit, say which
 				add(context, sink, concept.getName(), qualifiedName(concept, !own), Kind.CONCEPT, relevance);
 			}

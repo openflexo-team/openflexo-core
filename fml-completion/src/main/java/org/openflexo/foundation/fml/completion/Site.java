@@ -35,6 +35,10 @@ public enum Site {
 	TECHNOLOGY_OBJECT,
 	/** At the start of an argument of a role, an action or a behaviour of an adapter: the name of one of its parameters */
 	NAMED_ARGUMENT,
+	/** In the braces of a property: its {@code get} and {@code set} behaviours */
+	PROPERTY_BLOCK,
+	/** After a name or a value in an expression: an operator is expected, so nothing is proposed (the help on a call stays) */
+	AFTER_OPERAND,
 	/** Nothing is known to be valid here (a comment, a string, a place that is not analysed yet): no proposal */
 	NONE
 }

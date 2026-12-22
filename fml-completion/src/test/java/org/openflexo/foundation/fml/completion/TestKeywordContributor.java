@@ -111,7 +111,9 @@ public class TestKeywordContributor {
 		for (String text : new String[] { "|", "public |", "model A { | }", "model A { foo() { | } }", "model A { foo() { x = | } }",
 				"model A { foo() { if (a) b(); | } }", "model A { foo() { try { } | } }", "model A |", "use a.B |" }) {
 			for (String label : labels(text)) {
-				assertTrue(label + " is not a keyword of FMLKeywords (" + text + ")", FMLKeywords.isKeyword(label));
+				// true, false and null are literals, which the grammar does not list with the keywords
+				assertTrue(label + " is not a keyword of FMLKeywords (" + text + ")",
+						FMLKeywords.isKeyword(label) || List.of("true", "false", "null").contains(label));
 			}
 		}
 	}
