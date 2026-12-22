@@ -94,6 +94,52 @@ public class TestTemplates extends OpenflexoTestCase {
 		}
 	}
 
+	private static FMLCompilationUnit parse(String text) throws Exception {
+		return new FMLCompilationUnitParser().parse(text, resource.getCompilationUnit().getFMLModelFactory(), m -> null, true);
+	}
+
+	/** Every template, with its default values, is text that the grammar accepts */
+	@Test
+	public void everyTemplateParses() throws Exception {
+		String head = "use org.openflexo.foundation.fml.rt.FMLRTModelSlot as FMLRT;\nimport java.util.List;\n\nmodel Shop {\n"
+				+ "  concept Type {\n  }\n  event Event {\n  }\n  exception Failure {\n  }\n";
+		List<String> failures = new java.util.ArrayList<>();
+		for (FMLCompletion c : snippets(MEMBER, "  |\n" + MEMBER)) {
+			// A constructor or a behaviour without a return type is written by the user
+			String code = c.insertion().plainText().replace("Type behaviour_name", "void behaviour_name");
+			try {
+				parse(head + code + "\n}\n");
+			} catch (Exception e) {
+				failures.add(c.label() + ": " + code + " " + e.getMessage());
+			}
+		}
+		for (FMLCompletion c : snippets(RETURN, "    |")) {
+			try {
+				parse(head + "  public void run() {\n" + c.insertion().plainText() + "\n  }\n}\n");
+			} catch (Exception e) {
+				failures.add(c.label() + ": " + c.insertion().plainText() + " " + e.getMessage());
+			}
+		}
+		assertTrue(failures.toString(), failures.isEmpty());
+		// A control: the parser does reject what is not FML
+		try {
+			parse(head + "  public void run() {\n    fire new ;\n  }\n}\n");
+			org.junit.Assert.fail("a syntax error must be reported");
+		} catch (org.openflexo.foundation.fml.parser.ParseException expected) {
+		}
+	}
+
+	@Test
+	public void theOtherTemplates() throws Exception {
+		assertTrue(labels(snippets(MEMBER, "  |\n" + MEMBER)).containsAll(
+				List.of("exception", "abstract concept", "list property", "expression property", "listen", "assert")));
+		List<String> afterVisibility = labels(snippets(MEMBER, "  public |\n" + MEMBER));
+		assertFalse(afterVisibility.contains("listen"));
+		assertFalse(afterVisibility.contains("assert"));
+		assertTrue(labels(snippets(RETURN, "    |"))
+				.containsAll(List.of("try", "select", "select unique", "begin match", "fire", "throw")));
+	}
+
 	@Test
 	public void noSkeletonOfAConceptAfterAbstractNorInAStatement() throws Exception {
 		assertTrue(snippets(MEMBER, "  abstract |\n" + MEMBER).isEmpty());

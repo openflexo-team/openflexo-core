@@ -39,8 +39,6 @@ public class TechnologyContributor implements CompletionContributor {
 
 	private static final double RELEVANCE = 20;
 	private static final double ALIAS = 7;
-	/** Before the types: there are few of them, and they are what a unit that uses an adapter declares */
-	private static final double DECLARATION = 21;
 	private static final List<String> VISIBILITIES = List.of("public", "private", "protected");
 
 	/** The kind of object an adapter writes at a place */
@@ -162,7 +160,7 @@ public class TechnologyContributor implements CompletionContributor {
 		String code = insertion.plainText();
 		sink.add(FMLCompletion.of("declare " + type.getSimpleName(), Kind.SNIPPET, insertion)
 				.withDetail(locales != null ? locales.localizedForKeyWithParams(descriptionKey, type) : null)
-				.withDocumentation(() -> code).withRelevance(DECLARATION));
+				.withDocumentation(() -> code).withRelevance(TemplateContributor.RELEVANCE));
 	}
 
 	private static What whatAt(CompletionContext context) {

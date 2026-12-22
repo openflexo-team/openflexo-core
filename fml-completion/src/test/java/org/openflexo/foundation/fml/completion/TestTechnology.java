@@ -87,8 +87,12 @@ public class TestTechnology extends OpenflexoTestCase {
 		CompletionResult r = complete(MEMBER, "  |\n" + MEMBER);
 		assertTrue(labels(r).toString(),
 				labels(r).containsAll(List.of("declare FMLRTModelSlot", "declare FlexoConceptInstanceRole", "declare PrimitiveRole")));
-		// Before the types
-		assertTrue(labels(r).toString(), labels(r).indexOf("declare FMLRTModelSlot") < labels(r).indexOf("Box"));
+		// With the other templates, after the types and before the keywords
+		List<Kind> kinds = r.items().stream().map(FMLCompletion::kind).collect(Collectors.toList());
+		assertTrue(labels(r).toString(), labels(r).indexOf("declare FMLRTModelSlot") > labels(r).indexOf("Box"));
+		assertEquals(kinds.toString(), kinds.lastIndexOf(Kind.SNIPPET) - kinds.indexOf(Kind.SNIPPET) + 1,
+				kinds.stream().filter(k -> k == Kind.SNIPPET).count());
+		assertTrue(kinds.toString(), kinds.indexOf(Kind.KEYWORD) > kinds.lastIndexOf(Kind.SNIPPET));
 		FMLCompletion slot = complete(MEMBER, "  dec|\n" + MEMBER).items().stream().filter(c -> c.label().equals("declare FMLRTModelSlot"))
 				.findFirst().get();
 		assertEquals(Kind.SNIPPET, slot.kind());

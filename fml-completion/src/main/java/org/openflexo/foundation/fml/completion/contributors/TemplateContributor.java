@@ -41,7 +41,8 @@ import org.openflexo.localization.LocalizedDelegate;
  */
 public class TemplateContributor implements CompletionContributor {
 
-	private static final double RELEVANCE = 8;
+	/** All the templates have it: one block, after the names and the types, before the keywords */
+	static final double RELEVANCE = 8;
 	/** The loop over a collection that is visible is more to the point than the generic one */
 	private static final double SPECIFIC = 1;
 
@@ -92,6 +93,20 @@ public class TemplateContributor implements CompletionContributor {
 		add(context, sink, locales, "get/set property", "get_set_property_template", place(1, "String"), text(" "),
 				place(2, "propertyName"), text(" {\n\t"), place(1, "String"), text(" get() {\n\t\t"), Segment.CURSOR,
 				text("\n\t}\n\tset("), place(1, "String"), text(" value) {\n\t\t\n\t}\n};"));
+		add(context, sink, locales, "exception", "new_exception_template", text("exception "), place(1, "NewException"), text(" {\n\t"),
+				Segment.CURSOR, text("\n}"));
+		add(context, sink, locales, "abstract concept", "new_abstract_concept_template", text("abstract concept "),
+				place(1, "NewConcept"), text(" {\n\t"), Segment.CURSOR, text("\n}"));
+		add(context, sink, locales, "list property", "list_property_template", place(1, "Type"), text("[0,*] "), place(2, "items"),
+				text(";"), Segment.CURSOR);
+		add(context, sink, locales, "expression property", "expression_property_template", place(1, "String"), text(" "),
+				place(2, "propertyName"), text(" values "), place(3, "expression"), text(";"), Segment.CURSOR);
+		// Neither a listener nor an invariant has a visibility (spec 7.7, 5.7)
+		if (context.statementTokens().isEmpty()) {
+			add(context, sink, locales, "listen", "listen_template", text("listen "), place(1, "Event"), text(" from "), place(2, "this"),
+					text(" {\n\t"), Segment.CURSOR, text("\n}"));
+			add(context, sink, locales, "assert", "assert_template", text("assert "), place(1, "condition"), text(";"), Segment.CURSOR);
+		}
 		add(context, sink, locales, "action_scheme()", "new_action_scheme_template", place(1, "Type"), text(" "), place(2, "behaviour_name"),
 				text("() {\n\t"), Segment.CURSOR, text("\n}"));
 		add(context, sink, locales, "create()", "new_anonymous_creation_scheme_template", text("create() {\n\t"), Segment.CURSOR, text("\n}"));
@@ -110,6 +125,22 @@ public class TemplateContributor implements CompletionContributor {
 	}
 
 	private void statements(CompletionContext context, CompletionSink sink, LocalizedDelegate locales) {
+		add(context, sink, locales, "try", "try_template", text("try {\n\t"), Segment.CURSOR, text("\n}\ncatch ("),
+				place(1, "FMLError"), text(" "), place(2, "e"), text(") {\n\t\n}"));
+		add(context, sink, locales, "select", "select_template", text("List<"), place(1, "Type"), text("> "), place(2, "items"),
+				text(" = select "), place(1, "Type"), text(" from "), place(3, "this"), text(";"), Segment.CURSOR);
+		add(context, sink, locales, "select unique", "select_unique_template", place(1, "Type"), text(" "), place(2, "item"),
+				text(" = select unique "), place(1, "Type"), text(" from "), place(3, "this"), text(" where (selected."),
+				place(4, "property"), text(" == "), place(5, "value"), text(");"), Segment.CURSOR);
+		add(context, sink, locales, "begin match", "match_template", text("MatchingSet<"), place(1, "Type"),
+				text("> matches = begin match "), place(1, "Type"), text(" from this;\nfor ("), place(2, "Source"), text(" "),
+				place(3, "source"), text(" : "), place(4, "sources"), text(") {\n\tmatch "), place(1, "Type"),
+				text(" in matches from this where ("), place(5, "property"), text(" = "), place(3, "source"), text(") unmatched: new "),
+				place(1, "Type"), text("("), place(3, "source"), text(");"), Segment.CURSOR, text("\n}\nend match "), place(1, "Type"),
+				text(" in matches unmatched: delete();"));
+		add(context, sink, locales, "fire", "fire_template", text("fire new "), place(1, "Event"), text("("), Segment.CURSOR, text(");"));
+		add(context, sink, locales, "throw", "throw_template", text("throw new "), place(1, "Failure"), text("("), Segment.CURSOR,
+				text(");"));
 		add(context, sink, locales, "log", "log_template", text("log \""), Segment.CURSOR, text("\";"));
 		for (Supplier<List<Segment>> loop : loopsOverVisibleCollections(context)) {
 			add(context, sink, locales, "for", "forloop_template", SPECIFIC, loop.get());

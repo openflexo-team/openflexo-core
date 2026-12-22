@@ -2533,11 +2533,17 @@ be reused by the server.
 - Slice 16, gaps found by probing the engine (2026-12-22): `true`, `false`, `null` in expressions; the initial value of a property and the default value
   of an argument; types after `instanceof` and `as`; only events after `fire new`, exceptions after `throw new`, exceptions and built-in error types in
   `catch` and `throws`, what has instances after `select`; `get` and `set` templates in the braces of a property, and where a member begins
-  the whole `get property` and `get/set property` (spec 6.7); nothing after a name or a value
+  the whole `get property` and `get/set property` (spec 6.7); the templates, `declare …` included, form one block after the names and the types and
+  before the keywords; nothing after a name or a value
   (a site of its own, so that the help on a call stays), only instances after `delete`, only `new` and errors after `throw`. Enum values are not
   proposed: FML cannot write them yet (`CORE-F-3`). Left of the same probe: `listen`, what follows a signature (`throws`, `with`), the arguments of a
   creation scheme, the templates of the other statements and declarations, the expected type outside the arguments of a call, the non-public Java
   members, and in the integrated editor only: the Java packages after `import`, `TODO:`/`FIXME:` and the tags of documentation comments.
+- Slice 17, the other templates: where a member begins, `exception`, `abstract concept`, `list property`, `expression property`, `listen` and `assert`
+  (the last two only with no modifier); where a statement begins, `try`, `select`, `select unique`, `begin match` (the whole matching: the set, the loop,
+  `match` and `end match`), `fire` and `throw`. Their descriptions are in the FML dictionary. `TestTemplates.everyTemplateParses` parses each template
+  with its default values. Left of the probe of slice 16: what follows `listen` and a signature, the arguments of a creation scheme, the expected type
+  outside the arguments of a call, the non-public Java members, and the completions of the integrated editor only.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

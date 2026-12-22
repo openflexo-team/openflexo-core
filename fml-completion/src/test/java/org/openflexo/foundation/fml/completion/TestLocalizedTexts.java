@@ -18,7 +18,7 @@ public class TestLocalizedTexts extends OpenflexoTestCase {
 	private static final List<String> KEYS = List.of("new_concept_template", "new_event_template", "new_enum_template",
 			"new_action_scheme_template", "new_anonymous_creation_scheme_template", "new_creation_scheme_template",
 			"new_anonymous_deletion_scheme_template", "new_deletion_scheme_template", "log_template", "forloop_template",
-			"foriteratorloop_template", "ifcond_template", "ifelse_template", "do_template", "while_template", "get_template", "set_template", "get_property_template", "get_set_property_template");
+			"foriteratorloop_template", "ifcond_template", "ifelse_template", "do_template", "while_template", "get_template", "set_template", "get_property_template", "get_set_property_template", "new_exception_template", "new_abstract_concept_template", "list_property_template", "expression_property_template", "listen_template", "assert_template", "try_template", "select_template", "select_unique_template", "match_template", "fire_template", "throw_template");
 
 	@BeforeClass
 	public static void setUp() {
