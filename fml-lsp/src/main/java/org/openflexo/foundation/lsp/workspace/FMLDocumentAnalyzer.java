@@ -72,6 +72,12 @@ public class FMLDocumentAnalyzer {
 		}
 	}
 
+	/** Release everything kept for a resource that is removed */
+	public void release(CompilationUnitResource resource) {
+		forget(resource);
+		lastMergedText.remove(resource);
+	}
+
 	/**
 	 * @return true when supplied text is not the one the unit of the resource was last merged with: merging it changes the model, and
 	 *         the units that import it may then have other diagnostics (CORE-F-35, phase 2)

@@ -1,7 +1,6 @@
 package org.openflexo.foundation.lsp.server;
 
 import java.io.File;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -22,6 +21,8 @@ import org.eclipse.lsp4j.RegistrationParams;
 import org.eclipse.lsp4j.ServerCapabilities;
 import org.eclipse.lsp4j.TextDocumentSyncKind;
 import org.eclipse.lsp4j.WorkspaceFolder;
+import org.eclipse.lsp4j.WorkspaceFoldersOptions;
+import org.eclipse.lsp4j.WorkspaceServerCapabilities;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.eclipse.lsp4j.services.LanguageClientAware;
 import org.eclipse.lsp4j.services.LanguageServer;
@@ -123,6 +124,11 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
         }
 
         if (workspace != null) {
+            // The folders added and removed later are followed (CORE-F-44)
+            WorkspaceFoldersOptions folders = new WorkspaceFoldersOptions();
+            folders.setSupported(true);
+            folders.setChangeNotifications(true);
+            capabilities.setWorkspace(new WorkspaceServerCapabilities(folders));
             workspace.open(workspaceFolders(params));
         }
         clientWatchesFilesOnRequest = params.getCapabilities() != null && params.getCapabilities().getWorkspace() != null
@@ -179,13 +185,9 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
         }
         List<File> folders = new ArrayList<>();
         for (String uri : uris) {
-            try {
-                URI parsed = new URI(uri);
-                if ("file".equals(parsed.getScheme())) {
-                    folders.add(new File(parsed));
-                }
-            } catch (Exception e) {
-                // Not a file URI: no resource center for it
+            File folder = FMLWorkspaceService.file(uri);
+            if (folder != null) {
+                folders.add(folder);
             }
         }
         return folders;

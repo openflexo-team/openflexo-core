@@ -2335,7 +2335,7 @@ options of its manifest, it answers `initialize`; `--version` prints the version
 every jar against `fml-lsp.json`, starts the server with the main class and the JVM options of the manifest, and its end-to-end test gets
 the diagnostics of the server in VS Code (builds #2 to #4, `VSCODE-F-3`).
 
-### CORE-F-39 — The workspace of the FML language server: imports written back, copies and classpath resource centers  ·  `TODO`
+### CORE-F-39 — The workspace of the FML language server: imports written back, copies and classpath resource centers  ·  `IN PROGRESS`
 
 **GitHub:** [openflexo-team/openflexo-core#172](https://github.com/openflexo-team/openflexo-core/issues/172)
 
@@ -2351,6 +2351,11 @@ unasked. For the copies: leave out the output folders of the build tools (a sett
 For the classpath: keep them (the units of the adapters may be imported) or load them lazily.
 
 **Acceptance criteria.** To be written once the options are chosen with the user.
+
+**Progress (2026-12-22) — the copies.** The server leaves out the output folders of the build tools, read from the disk: the outputs
+declared by a `.classpath`, `build/` beside a Gradle build file, `target/` beside a `pom.xml` (`IgnoredFolders`). Left: the imports
+written back, the resource centers of the classpath.
+
 
 ### CORE-F-40 — FML language server: follow-up of the navigation and of the file events  ·  `TODO`
 
@@ -2585,10 +2590,46 @@ relies on). Texts shown by the proposals follow `.claude/rules/localization.md`.
 - The integrated editor completes through the engine (`UI-F-5`); the old `rstasupport` completion classes are removed.
 - Response time measured on a representative model; the new texts localized in English, French and Dutch.
 
-### CORE-F-44 — The FML language server follows the folders added to and removed from the workspace of the client  ·  `TODO`
+### CORE-F-44 — The FML language server follows the folders added to and removed from the workspace of the client  ·  `DONE`
 
 **Problem (2026-12-22).** The server declares no workspace folder capability and ignores `workspace/didChangeWorkspaceFolders`:
 the folders are those of `initialize`. In Eclipse (`ECLIPSE-F-1` in openflexo-eclipse) one server serves every project of the
 workspace: a project opened or created afterwards is not a resource center, and a closed one stays.
 
 **Goal.** Declare the capability, add and remove the resource center of a folder on the notification.
+
+**Resolution (2026-12-22).** `WorkspaceFoldersOptions` declared; `didChangeWorkspaceFolders` adds and removes resource centers, the
+units of a removed one being unregistered from the library (`CORE-D-114`). Checked by `TestFMLWorkspaceFolders` and by the test of
+openflexo-eclipse.
+
+### CORE-F-45 — FML language server: the open file first, the workspace behind  ·  `DONE`
+
+**Problem.** The diagnostics and the outline of the first file waited for the load of the whole workspace: about 8 s on a checkout of
+OpenFlexo, after `CORE-D-117`.
+
+**Done (2026-12-22, design approved the same day).** All in `fml-lsp`, without change to the platform.
+- *Index* (`UnitIndex`). Before the load, the text of the units is read for their URI and what they refer to, without parsing.
+- *Order* (`WorkspaceLoad`, iterator of `WorkspaceResourceCenter`). The units an open document needs are loaded first: its imports, direct
+  or not, their containers and contained units. A document opened meanwhile goes to the front. The folder that holds them is loaded
+  before the others.
+- *Interruption* (`FMLWorkspace.runWaitingTasks`). Between two files, the load runs the waiting analyses and requests whose document is
+  ready, in the model thread: no concurrency is added, and each unit is still registered once, by the platform.
+- *No false error.* A document is ready when its own unit and all its imports are registered. If an import is unknown (a missing technology adapter, for
+  instance), it waits for the end of the load, as before. The documents analysed early are analysed again at the end, and published if
+  their diagnostics differ.
+- Two units with the same URI: the last one loaded is the one kept, so they are not moved, and their document waits.
+- Changes of folders and of files on the disk wait for the end of the load in progress.
+- Completion on a document already analysed asks the model during the load, for half a second at most, then answers from the text.
+- An analysis that ends on an error of the JVM (stack overflow) is now reported in the document; it was lost silently (`PAMELA-D-14`).
+
+**Measured on that checkout** (260 units, core adapters only). First diagnostics and outline after 2.4 to 3.2 s, instead of about 8 s.
+78 units with imports opened at once: 39 published before the end of the load, none of them changed afterwards; the final diagnostics of
+the 78 are those of units opened after the load. The 39 others refer to resources of adapters that are not there (OWL, EMF, diagrams).
+
+
+With nine adapters (CSV, diagram, docx, EMF, JSON, OWL, PDF, pptx, XML): first diagnostics after 6 to 7 s on two units, instead of 49.6 s on
+one of them with the former server; the whole load takes about 50 s, unchanged. 30 units opened at once: 28 published before the end of the
+load, with the final diagnostics of units opened after it.
+
+**Known limit.** Loading a folder before another may change which of two resources of a technology (ontology, metamodel) with the same URI
+is kept: only the units are protected. Read, not run.

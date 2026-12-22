@@ -720,6 +720,27 @@ platform.
 **Points of attention.** Removing a resource that other resources reference: the references must become unresolved, not keep the removed
 objects (the traps of `CORE-D-21`..`CORE-D-28`); a loaded resource that is modified in an editor when its file disappears.
 
+### CORE-D-114 — The VirtualModelLibrary keeps the compilation units of a removed resource center  ·  `TODO`
+
+**Symptom.** After `FlexoResourceCenterService.removeFromResourceCenters`, `VirtualModelLibrary.getCompilationUnitResources()` still
+gives the units of that resource center, and they are still found by their URI: `ResourceManager` unregisters the resources, the library
+only fires `getResourceCenters()`.
+
+**Verified (2026-12-22).** `TestFMLWorkspaceFolders.foldersAreAddedAndRemoved` (fml-lsp) failed until the language server unregistered
+the units itself (`FMLWorkspace.removeFolder`, `CORE-F-44`). Not reproduced in the application.
+
+**Fix to consider.** The library unregisters them on `ResourceCenterRemoved`; the workaround of the server can then go.
+
+### CORE-D-118 — Language server: an ignored folder opened after its parent is not loaded  ·  `TODO`
+
+**Symptom (found by review 2026-12-22, by reading, not reproduced).** The client opens a repository, then one of its hidden folders as a
+folder of its own (a git worktree under `.worktrees/`, for instance): the units of the second are not analysed.
+
+**Cause.** The resource center of the parent leaves the folder out (`IgnoredFolders`), and `DefaultResourceCenterService` refuses a
+resource center contained in another one. In the reverse order it works. `build/` and `bin/` are concerned too.
+
+**Workaround.** Open the inner folder alone, or first.
+
 ## Resources: loading
 
 ### CORE-D-29 — A string addition on a binding path fails in a GINA component: `data.owner.name + ".prj"`  ·  `TODO`

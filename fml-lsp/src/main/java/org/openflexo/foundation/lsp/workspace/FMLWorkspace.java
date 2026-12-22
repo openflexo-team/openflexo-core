@@ -18,8 +18,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -33,11 +35,11 @@ import org.eclipse.lsp4j.services.LanguageClient;
 import org.openflexo.foundation.FlexoServiceManager;
 import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.FMLTechnologyAdapter;
+import org.openflexo.foundation.fml.VirtualModelLibrary;
 import org.openflexo.foundation.fml.parser.FMLObjectNode;
 import org.openflexo.foundation.fml.rm.CompilationUnitResource;
 import org.openflexo.foundation.fml.parser.ParseException;
 import org.openflexo.foundation.fml.rt.FMLRTTechnologyAdapter;
-import org.openflexo.foundation.resource.DirectoryResourceCenter;
 import org.openflexo.foundation.resource.FileSystemBasedResourceCenter;
 import org.openflexo.foundation.resource.FlexoResourceCenterService;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
@@ -52,6 +54,8 @@ import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
  * saved.</li>
  * <li>Every access to the model goes through one thread (the model is not made for concurrent access): the loading of the resource
  * centers, then each analysis, in the order they were asked for.</li>
+ * <li>While resource centers are loaded, that thread interrupts the load between two files to run the analyses and the requests whose
+ * document is ready; the units the open documents need are loaded first (CORE-F-45, {@link WorkspaceLoad}).</li>
  * <li>An analysis asked while the text keeps changing is delayed, and replaced by the next one.</li>
  * <li>When an analysis changes the model of a unit, the other open documents are analysed again: they may import it, directly or not
  * (CORE-F-35, phase 2).</li>
@@ -84,7 +88,44 @@ public class FMLWorkspace {
 	private final FlexoServiceManager serviceManager;
 	/** False until the workspace folders are open, and when they could not be: there is then nothing to analyse with */
 	private volatile boolean opened = false;
+
+	/** The loads of resource centers submitted to the model thread and not finished: a request queued behind them waits for them */
+	private final AtomicInteger pendingLoads = new AtomicInteger();
 	private Future<?> loading;
+
+	/** The least time between two looks at the waiting tasks during a load */
+	private static final long LOOK_PERIOD_NS = TimeUnit.MILLISECONDS.toNanos(10);
+
+	/** The load in progress, null when there is none (model thread) */
+	private WorkspaceLoad load;
+	private long nextLook;
+	/** The documents analysed at least once since they were opened */
+	private final Set<String> analysedDocuments = ConcurrentHashMap.newKeySet();
+	/** The documents analysed during the load, then again after it: published again if their diagnostics differ */
+	private final Set<String> analysedDuringLoad = new java.util.HashSet<>();
+	private final Set<String> analysedAgain = ConcurrentHashMap.newKeySet();
+	/** The last diagnostics of the open documents (model thread) */
+	private final Map<String, List<Diagnostic>> lastDiagnostics = new HashMap<>();
+
+	/** The analyses and requests submitted to the model thread and not started, which a load may be interrupted for */
+	private final List<WaitingTask> waitingTasks = new java.util.LinkedList<>();
+
+	private static final class WaitingTask {
+		/** The document that must be ready, null when the task needs none */
+		private final String uri;
+		private final long due;
+		private final Runnable body;
+		/** The answer to give when the task will never run, null when nobody waits for one */
+		private final CompletableFuture<?> answer;
+		private ScheduledFuture<?> future;
+
+		private WaitingTask(String uri, long due, Runnable body, CompletableFuture<?> answer) {
+			this.uri = uri;
+			this.due = due;
+			this.body = body;
+			this.answer = answer;
+		}
+	}
 
 	/**
 	 * @param serviceManager
@@ -116,6 +157,7 @@ public class FMLWorkspace {
 	 * cannot be opened is reported to the client and skipped: the others are analysed
 	 */
 	public void open(List<File> workspaceFolders) {
+		pendingLoads.incrementAndGet();
 		loading = modelThread.submit(() -> {
 			try {
 				TechnologyAdapterService technologyAdapterService = serviceManager.getTechnologyAdapterService();
@@ -124,23 +166,263 @@ public class FMLWorkspace {
 				technologyAdapterService
 						.activateTechnologyAdapter(technologyAdapterService.getTechnologyAdapter(FMLRTTechnologyAdapter.class), true);
 				opened = true;
-				FlexoResourceCenterService centerService = serviceManager.getResourceCenterService();
-				for (File folder : workspaceFolders) {
-					try {
-						DirectoryResourceCenter center = DirectoryResourceCenter.instanciateNewDirectoryResourceCenter(folder, centerService);
-						centerService.addToResourceCenters(center);
-						folderCenters.add(center);
-						logger.info("FML language server: resource center " + folder);
-					} catch (Exception e) {
-						logger.log(Level.WARNING, "FML language server: cannot open the folder " + folder, e);
-						logToClient(MessageType.Error, "FML language server: cannot open the folder " + folder + ": " + e);
-					}
-				}
+				addFolders(workspaceFolders);
 			} catch (Exception e) {
 				logger.log(Level.SEVERE, "FML language server: cannot open the workspace", e);
 				logToClient(MessageType.Error, "FML language server: cannot open the workspace: " + e);
+			} finally {
+				pendingLoads.decrementAndGet();
 			}
 		});
+	}
+
+	/**
+	 * Model thread: add the resource centers of the workspace folders that have none yet, the units the open documents need first. The
+	 * analyses and the requests that can be answered meanwhile are run between two files ({@link #runWaitingTasks})
+	 */
+	private void addFolders(List<File> folders) {
+		load = new WorkspaceLoad(this::isKnownURI, this::hasResource);
+		nextLook = 0;
+		try {
+			Set<File> added = new java.util.HashSet<>();
+			for (File folder : folders) {
+				try {
+					if (folderCenter(folder) == null && added.add(folder.getCanonicalFile())) {
+						load.add(WorkspaceResourceCenter.newInstance(folder, serviceManager.getResourceCenterService()));
+					}
+				} catch (Exception e) {
+					cannotOpen(folder, e);
+				}
+			}
+			WorkspaceResourceCenter.LoadSchedule schedule = new WorkspaceResourceCenter.LoadSchedule() {
+				@Override
+				public void betweenFiles(boolean afterFirst) {
+					if (afterFirst) {
+						// A document may be ready now
+						nextLook = 0;
+					}
+					runWaitingTasks();
+				}
+
+				@Override
+				public List<File> first() {
+					return load.first();
+				}
+			};
+			runWaitingTasks();
+			for (WorkspaceResourceCenter center = load.nextFolder(); center != null; center = load.nextFolder()) {
+				addFolder(center, schedule);
+			}
+		} finally {
+			load = null;
+			// What was found missing may be there now: a safety net, a document analysed during the load had all it refers to
+			for (String uri : analysedDuringLoad) {
+				String text = openTexts.get(uri);
+				if (text != null) {
+					analysedAgain.add(uri);
+					schedule(uri, text, analysisDelayMs, false);
+				}
+			}
+			analysedDuringLoad.clear();
+		}
+	}
+
+	private void addFolder(WorkspaceResourceCenter center, WorkspaceResourceCenter.LoadSchedule schedule) {
+		try {
+			center.load(() -> serviceManager.getResourceCenterService().addToResourceCenters(center), schedule);
+			folderCenters.add(center);
+			logger.info("FML language server: resource center " + center.getRootDirectory());
+		} catch (Exception e) {
+			cannotOpen(center.getRootDirectory(), e);
+		}
+	}
+
+	private void cannotOpen(File folder, Exception e) {
+		logger.log(Level.WARNING, "FML language server: cannot open the folder " + folder, e);
+		logToClient(MessageType.Error, "FML language server: cannot open the folder " + folder + ": " + e);
+	}
+
+	/** Model thread: whether a resource of supplied URI is registered; a unit is also known by its URI without its suffix */
+	private boolean isKnownURI(String uri) {
+		VirtualModelLibrary library = serviceManager.getVirtualModelLibrary();
+		return library.getCompilationUnitResource(uri) != null || library.getCompilationUnitResource(uri + ".fml") != null
+				|| serviceManager.getResourceManager().getResource(uri) != null;
+	}
+
+	private boolean hasResource(String uri) {
+		try {
+			return findResource(uri) != null;
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Model thread, during a load and between two files: run the tasks that are due and whose document is ready, in the order they were
+	 * submitted. Looking at them must not slow the load down: it is done from time to time.
+	 */
+	private void runWaitingTasks() {
+		long start = System.nanoTime();
+		if (nextLook != 0 && start - nextLook < 0 || isClosed()) {
+			return;
+		}
+		long running = 0;
+		for (WaitingTask task = nextWaitingTask(); task != null; task = nextWaitingTask()) {
+			long taskStart = System.nanoTime();
+			try {
+				task.body.run();
+			} catch (Throwable e) {
+				// As the executor does for any other task: it must not stop the load
+				logger.log(Level.WARNING, "FML language server: a task run during the load failed", e);
+			}
+			running += System.nanoTime() - taskStart;
+		}
+		long end = System.nanoTime();
+		nextLook = end + Math.max(LOOK_PERIOD_NS, 10 * (end - start - running));
+	}
+
+	/** Model thread: the next task to run during the load, taken from the executor; null when there is none */
+	private WaitingTask nextWaitingTask() {
+		// Every open document is looked at, also one with no task due: the units it needs are loaded first
+		for (Map.Entry<String, String> document : openTexts.entrySet()) {
+			isReady(document.getKey(), document.getValue());
+		}
+		List<WaitingTask> candidates;
+		synchronized (pendingAnalyses) {
+			candidates = new java.util.ArrayList<>(waitingTasks);
+		}
+		long now = System.nanoTime();
+		for (WaitingTask task : candidates) {
+			if (task.due - now <= 0 && (task.uri == null || isReady(task.uri, openTexts.get(task.uri)))) {
+				synchronized (pendingAnalyses) {
+					// False when it was cancelled meanwhile
+					if (waitingTasks.remove(task) && task.future.cancel(false)) {
+						return task;
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Model thread, during a load: whether the open document can be analysed now */
+	private boolean isReady(String uri, String text) {
+		File file = toFile(uri);
+		if (text == null || file == null) {
+			return false;
+		}
+		try {
+			return load.isReady(uri, file, text);
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Under the lock of pendingAnalyses: submit a task that a load in progress may run between two files, instead of the executor after it
+	 * 
+	 * @param uri
+	 *            the document that must be ready then, null when the task needs none
+	 * @param answer
+	 *            completed with null if the workspace is closed before the task runs; may be null
+	 */
+	private ScheduledFuture<?> submit(String uri, long delayMs, CompletableFuture<?> answer, Runnable body) {
+		WaitingTask task = new WaitingTask(uri, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delayMs), body, answer);
+		task.future = modelThread.schedule(() -> {
+			synchronized (pendingAnalyses) {
+				waitingTasks.remove(task);
+			}
+			body.run();
+		}, delayMs, TimeUnit.MILLISECONDS);
+		waitingTasks.add(task);
+		return task.future;
+	}
+
+	/** Under the lock of pendingAnalyses: cancel a submitted task; false when it is started or done */
+	private boolean cancel(ScheduledFuture<?> future) {
+		waitingTasks.removeIf(task -> task.future == future);
+		return future.cancel(false);
+	}
+
+	/** Model thread: the resource center of exactly this workspace folder, or null */
+	private FileSystemBasedResourceCenter folderCenter(File folder) throws IOException {
+		File canonical = folder.getCanonicalFile();
+		for (FileSystemBasedResourceCenter center : folderCenters) {
+			if (center.getRootDirectory().getCanonicalFile().equals(canonical)) {
+				return center;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Model thread: remove the resource center of a workspace folder. A unit that lies in two folders (a folder nested in another) is
+	 * registered once, by one of them: the folders left that overlap the removed one are closed and opened again, so that they keep their
+	 * units.
+	 */
+	private void removeFolder(File folder) {
+		try {
+			FileSystemBasedResourceCenter center = folderCenter(folder);
+			if (center == null) {
+				return;
+			}
+			List<File> overlapping = new java.util.ArrayList<>();
+			File removed = center.getRootDirectory().getCanonicalFile();
+			for (FileSystemBasedResourceCenter other : folderCenters) {
+				File root = other.getRootDirectory().getCanonicalFile();
+				if (other != center && (root.toPath().startsWith(removed.toPath()) || removed.toPath().startsWith(root.toPath()))) {
+					overlapping.add(other.getRootDirectory());
+				}
+			}
+			closeFolder(center);
+			logger.info("FML language server: resource center removed " + folder);
+			for (File other : overlapping) {
+				closeFolder(folderCenter(other));
+			}
+			addFolders(overlapping);
+		} catch (Exception e) {
+			logger.log(Level.WARNING, "FML language server: cannot close the folder " + folder, e);
+			logToClient(MessageType.Error, "FML language server: cannot close the folder " + folder + ": " + e);
+		}
+	}
+
+	/** Model thread: unload the units of a resource center and remove it; nothing is saved nor deleted */
+	private void closeFolder(FileSystemBasedResourceCenter center) {
+		VirtualModelLibrary library = serviceManager.getVirtualModelLibrary();
+		List<CompilationUnitResource> units = library.getCompilationUnitResources().stream()
+				.filter(resource -> resource.getResourceCenter() == center).collect(Collectors.toList());
+		// The validation reports of its units listen to them: released before the units are unloaded
+		units.forEach(analyzer::release);
+		center.stop();
+		serviceManager.getResourceCenterService().removeFromResourceCenters(center);
+		// The library keeps the units of a removed resource center (CORE-D-114)
+		units.forEach(library::unregisterCompilationUnit);
+		folderCenters.remove(center);
+	}
+
+	/**
+	 * Folders added to and removed from the workspace of the client (CORE-F-44): their resource centers are added and removed, then the
+	 * open documents are analysed again. Returns at once.
+	 */
+	public void foldersChanged(List<File> added, List<File> removed) {
+		synchronized (pendingAnalyses) {
+			if (isClosed()) {
+				return;
+			}
+			pendingLoads.incrementAndGet();
+			modelThread.execute(() -> {
+				try {
+					if (!opened) {
+						return;
+					}
+					removed.forEach(this::removeFolder);
+					addFolders(added);
+					analyseOpenDocumentsAgain(null);
+				} finally {
+					pendingLoads.decrementAndGet();
+				}
+			});
+		}
 	}
 
 	/**
@@ -148,6 +430,21 @@ public class FMLWorkspace {
 	 */
 	public FlexoServiceManager getServiceManager() {
 		return serviceManager;
+	}
+
+	/**
+	 * @return true while resource centers are being loaded or removed: the model thread then answers late the requests on a document that
+	 *         is not ready, which takes long on a large workspace
+	 */
+	public boolean isLoading() {
+		return pendingLoads.get() > 0;
+	}
+
+	/**
+	 * @return true when the open document was analysed: its model can be asked, even while the rest of the workspace loads
+	 */
+	public boolean isAnalysed(String uri) {
+		return analysedDocuments.contains(uri);
 	}
 
 	/**
@@ -179,6 +476,8 @@ public class FMLWorkspace {
 				return;
 			}
 			openTexts.put(uri, text);
+			// Published even if the diagnostics are the same: the edit may have moved them in the editor
+			analysedAgain.remove(uri);
 		}
 		schedule(uri, text, analysisDelayMs, true);
 	}
@@ -192,16 +491,17 @@ public class FMLWorkspace {
 		synchronized (pendingAnalyses) {
 			openDocuments.remove(uri);
 			openTexts.remove(uri);
+			analysedDocuments.remove(uri);
 			pendingCascades.remove(uri);
 			ScheduledFuture<?> pending = pendingAnalyses.remove(uri);
 			if (pending != null) {
-				pending.cancel(false);
+				cancel(pending);
 			}
 			if (isClosed()) {
 				return;
 			}
 			// Under the lock, as in schedule(): close() cannot shut the thread down between the check and the submission
-			modelThread.execute(() -> {
+			submit(null, 0, null, () -> {
 				try {
 					if (opened) {
 						CompilationUnitResource resource = findResource(uri);
@@ -234,7 +534,7 @@ public class FMLWorkspace {
 			}
 			ScheduledFuture<?> pending = pendingAnalyses.remove(uri);
 			if (pending != null) {
-				pending.cancel(false);
+				cancel(pending);
 			}
 			boolean cascading = cascade || pendingCascades.remove(uri);
 			if (cascading) {
@@ -242,14 +542,14 @@ public class FMLWorkspace {
 			}
 			// The task removes its own entry only: a newer analysis may have replaced it in the map meanwhile
 			ScheduledFuture<?>[] self = new ScheduledFuture<?>[1];
-			self[0] = modelThread.schedule(() -> {
+			self[0] = submit(uri, delayMs, null, () -> {
 				synchronized (pendingAnalyses) {
 					if (pendingAnalyses.remove(uri, self[0])) {
 						pendingCascades.remove(uri);
 					}
 				}
 				analyse(uri, text, cascading);
-			}, delayMs, TimeUnit.MILLISECONDS);
+			});
 			pendingAnalyses.put(uri, self[0]);
 		}
 	}
@@ -417,7 +717,7 @@ public class FMLWorkspace {
 				result.complete(null);
 				return result;
 			}
-			modelThread.execute(() -> {
+			submit(null, 0, result, () -> {
 				try {
 					result.complete(supplier.get());
 				} catch (Exception e) {
@@ -436,8 +736,12 @@ public class FMLWorkspace {
 				result.complete(null);
 				return result;
 			}
-			modelThread.execute(() -> {
+			submit(uri, 0, result, () -> {
 				try {
+					if (result.isDone()) {
+						// Nobody waits for it any more
+						return;
+					}
 					if (!allowStaleBuffer) {
 						runPendingAnalysis(uri);
 					}
@@ -457,7 +761,7 @@ public class FMLWorkspace {
 		boolean cascade;
 		synchronized (pendingAnalyses) {
 			ScheduledFuture<?> pending = pendingAnalyses.remove(uri);
-			if (pending == null || !pending.cancel(false)) {
+			if (pending == null || !cancel(pending)) {
 				return;
 			}
 			cascade = pendingCascades.remove(uri);
@@ -557,10 +861,14 @@ public class FMLWorkspace {
 				// The workspace could not be opened, or was never: nothing to analyse with
 				return;
 			}
+			if (load != null) {
+				// Whatever its result
+				analysedDuringLoad.add(uri);
+			}
 			CompilationUnitResource resource = findResource(uri);
 			if (resource == null) {
 				logToClient(MessageType.Info, "FML language server: " + uri
-						+ " is not a FML unit of a workspace folder (a file Foo.fml inside a directory Foo.fml): it is not analysed");
+						+ " is not a FML unit of a workspace folder (a file Foo.fml inside a directory Foo.fml, not in a build output folder nor in a hidden one): it is not analysed");
 				publish(uri, Collections.emptyList());
 				return;
 			}
@@ -570,7 +878,13 @@ public class FMLWorkspace {
 			}
 			boolean newText = analyzer.isNewText(resource, text);
 			List<Diagnostic> diagnostics = analyzer.analyse(resource, text);
-			if (openDocuments.contains(uri)) {
+			boolean unchanged = analysedAgain.remove(uri) && diagnostics.equals(lastDiagnostics.get(uri));
+			synchronized (pendingAnalyses) {
+				if (openDocuments.contains(uri)) {
+					analysedDocuments.add(uri);
+				}
+			}
+			if (openDocuments.contains(uri) && !unchanged) {
 				publish(uri, diagnostics);
 			}
 			// A text that parsed is now the text last merged: the model changed, the units that import it may have other diagnostics
@@ -579,7 +893,7 @@ public class FMLWorkspace {
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-		} catch (Exception e) {
+		} catch (Exception | StackOverflowError | LinkageError | AssertionError e) {
 			// A defect of the server or of the platform, not of the document: say so, at the start of the document
 			logger.log(Level.WARNING, "FML language server: analysis of " + uri + " failed", e);
 			Diagnostic internal = new Diagnostic(new TextPositions(text).startOfText(),
@@ -625,7 +939,14 @@ public class FMLWorkspace {
 		return new String(Files.readAllBytes(toFile(uri).toPath()), StandardCharsets.UTF_8);
 	}
 
+	/** Model thread */
 	private void publish(String uri, List<Diagnostic> diagnostics) {
+		if (openDocuments.contains(uri)) {
+			lastDiagnostics.put(uri, diagnostics);
+		}
+		else {
+			lastDiagnostics.remove(uri);
+		}
 		LanguageClient currentClient = client;
 		if (currentClient != null) {
 			currentClient.publishDiagnostics(new PublishDiagnosticsParams(uri, diagnostics));
@@ -650,6 +971,8 @@ public class FMLWorkspace {
 				pending.cancel(false);
 			}
 			pendingAnalyses.clear();
+			waitingTasks.stream().filter(task -> task.answer != null).forEach(task -> task.answer.complete(null));
+			waitingTasks.clear();
 			modelThread.shutdownNow();
 		}
 	}

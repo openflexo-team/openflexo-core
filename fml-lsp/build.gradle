@@ -36,6 +36,17 @@ lspServer {
     manifest = 'fml-lsp.json'
     classpathVariable = 'FML_LSP_CLASSPATH'
 }
+// What an editor needs to colour FML (TextMate grammar) and to edit it (brackets, comments, indentation), the same for every client:
+// editor/ of the distribution (VSCODE-F-2, ECLIPSE-F-1)
+distributions {
+    main {
+        contents {
+            from('src/main/editor') {
+                into 'editor'
+            }
+        }
+    }
+}
 // Read by --version
 jar {
     manifest {

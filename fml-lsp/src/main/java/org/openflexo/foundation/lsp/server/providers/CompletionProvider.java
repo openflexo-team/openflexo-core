@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -30,7 +31,8 @@ import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
  * <p>
  * A request is answered in the model thread from the unit as last merged and the text of the buffer, which usually differ (a text being
  * typed does not parse). A document the workspace does not know, or whose unit was never parsed, is completed from its text alone: the
- * engine then proposes what the place of the caret allows, without what the model knows.
+ * engine then proposes what the place of the caret allows, without what the model knows. So is a request received while the workspace
+ * loads, unless the document is already analysed and the load can be interrupted soon ({@link #PATIENCE_MS}).
  * </p>
  *
  * <p>
@@ -39,6 +41,9 @@ import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
  * </p>
  */
 public class CompletionProvider {
+
+	/** How long a request waits for the model while the workspace loads: a load is interrupted between two files, which may take long */
+	private static final long PATIENCE_MS = 500;
 
 	private final FMLWorkspace workspace;
 	private final FMLCompletionEngine engine = FMLCompletionEngine.withRegisteredContributors();
@@ -56,19 +61,32 @@ public class CompletionProvider {
 		if (workspace == null) {
 			return CompletableFuture.completedFuture(answer(textOnly(openText, params), openText, params));
 		}
-		return workspace.queryForCompletion(uri, query -> {
+		boolean loading = workspace.isLoading();
+		if (loading && !workspace.isAnalysed(uri)) {
+			// The model thread would answer once the document is ready, which may take seconds: what the text allows is proposed at once
+			return CompletableFuture.completedFuture(incomplete(answer(textOnly(openText, params), openText, params)));
+		}
+		CompletableFuture<Answered> fromModel = workspace.queryForCompletion(uri, query -> {
 			// The text the client saw when it asked: the position of the request is relative to it, not to a text typed since
 			String buffer = openText != null ? openText : query.getBufferText();
 			int offset = BufferPositions.offsetOf(buffer, params.getPosition());
 			CompletionRequest request = new CompletionRequest(query.getUnit(), buffer, offset,
 					CompletionConverter.triggerOf(params.getContext() != null ? params.getContext().getTriggerKind() : null), null);
 			return new Answered(engine.complete(request), buffer);
-		}).thenApply(answered -> {
-			if (answered != null) {
-				return answer(answered.result, answered.buffer, params);
-			}
-			return answer(textOnly(openText, params), openText, params);
 		});
+		if (loading) {
+			fromModel.completeOnTimeout(null, PATIENCE_MS, TimeUnit.MILLISECONDS);
+		}
+		return fromModel.thenApply(answered -> {
+			Either<List<CompletionItem>, CompletionList> answer = answered != null ? answer(answered.result, answered.buffer, params)
+					: answer(textOnly(openText, params), openText, params);
+			return loading ? incomplete(answer) : answer;
+		});
+	}
+
+	/** Marked incomplete, so that the client asks again: more will be known once the workspace is loaded */
+	private static Either<List<CompletionItem>, CompletionList> incomplete(Either<List<CompletionItem>, CompletionList> answer) {
+		return Either.forRight(new CompletionList(true, answer.isLeft() ? answer.getLeft() : answer.getRight().getItems()));
 	}
 
 	private record Answered(CompletionResult result, String buffer) {

@@ -2247,3 +2247,28 @@ first applied to the VirtualModel itself.
 its place (the 'virtualModelInstance' binding recommended on a role). The end-to-end test of openflexo-vscode no longer relies on these
 warnings: it types a mistake in the buffer, awaits its error, removes it and awaits the diagnostics of the restored text. Removing the
 warnings revealed a listener leak of the validation reports, fixed in PAMELA (`PAMELA-D-10`).
+
+### CORE-D-116 — Language server: completion hangs while the workspace loads  ·  `DONE`
+
+**Symptom (seen 2026-12-22 in Eclipse, branch 3.0).** Asking for a completion just after opening a FML file showed "Computing
+proposals" for about a minute, with a whole OpenFlexo checkout in the workspace.
+
+**Cause.** A completion was queued in the model thread behind the load of the resource centers, although it can be answered from
+the text alone.
+
+**Fix.** While resource centers load (`FMLWorkspace.isLoading()`), the answer is computed at once from the text and marked
+incomplete, so that the client asks again. The Eclipse plug-in also keeps the server one hour after the last file is closed, so
+that the load is not paid at each reopening. The load itself is shortened by `CORE-D-117`. Test:
+`TestFMLWorkspaceFolders.completionDoesNotWaitForTheLoad`.
+
+### CORE-D-117 — Language server: loading a large workspace takes a minute  ·  `DONE`
+
+**Symptom (seen 2026-12-22 in Eclipse, branch 3.0).** With a whole OpenFlexo checkout as workspace folder (160 000 files, 236 units
+read), the diagnostics and the outline of the first file came after 60 s.
+
+**Cause (profiled).** Only about 4 s went to the units. The filter of the build output folders asked the disk again about all the
+parents of each file (39 s); the folder was walked once per resource factory; `.git` and the other hidden folders were walked too.
+
+**Fix.** While a folder loads, it is walked once and each folder is judged once (`WorkspaceResourceCenter.load`,
+`IgnoredFolders`); hidden folders and `node_modules` are left out. The same case takes 7.5 s, with the same units. Tests:
+`TestFMLWorkspaceFolders.buildOutputFoldersAreNotLoaded`, `theDiskIsReadAgainAfterTheLoad`, `theFilesAreListedOncePerLoad`.

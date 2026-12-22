@@ -43,6 +43,20 @@ At the root of the distribution, written by the build plugin (`lspServer { }` bl
       "jars": [ { "file": "lib/...jar", "coordinates": "group:name:version", "sha256": "..." }, ... ]
     }
 
+## Colouring and editing
+
+`editor/` of the distribution holds `fml.tmLanguage.json` (TextMate grammar, sources in `src/main/editor`) and
+`language-configuration.json` (brackets, comments, indentation), used by the clients (VS Code, Eclipse). The grammar was generated from
+the keywords of `FMLKeywords` and the tokens of `fml.sablecc`: regenerate it when they change.
+
+## Workspace folders
+
+Each folder of the client is a resource center; folders added and removed later are followed (`workspace/didChangeWorkspaceFolders`).
+The units needed by the open documents are loaded first, so these are analysed before the rest of the workspace is loaded; a document that
+refers to something unknown is analysed once everything is.
+Hidden folders (`.git`) and `node_modules` are not loaded, nor are the output folders of the build tools: those of a `.classpath`, `build/` beside a Gradle build file, `target/` beside a
+`pom.xml`.
+
 ## Technology adapters
 
 Only the core adapters (FML, FML-RT) are in the distribution. Another adapter is supported when its jars are on the classpath of the server
@@ -60,6 +74,8 @@ A unit that uses an adapter absent from the classpath still loads: its roles, be
 unresolved.
 
 ## Known limits
+
+- A unit changed outside the editor is only seen if the client reports it (`workspace/didChangeWatchedFiles`).
 
 - Each folder opened by the editor becomes a resource center, which writes `.metadata` files next to the units (`CORE-D-107`).
 - The validation warnings of the integrated editor are published too, some of them noisy (`CORE-D-108`).

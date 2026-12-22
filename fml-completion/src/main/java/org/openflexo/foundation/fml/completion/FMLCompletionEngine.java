@@ -15,7 +15,8 @@ import java.util.logging.Logger;
  *
  * <p>
  * The engine holds no state of a document: it is thread-safe when its contributors are, and a front end calls it from the thread that
- * owns the model (the model thread for the language server, the one of the editor).
+ * owns the model (the model thread for the language server, the one of the editor). A request made from a text alone, without a unit,
+ * reads no model and may come from any thread.
  * </p>
  */
 public class FMLCompletionEngine {
