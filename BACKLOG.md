@@ -2480,6 +2480,10 @@ be reused by the server.
   FML-RT, since they were asked of the adapter of the model slot, which does not have them. The rest is code (signatures, types, annotation forms,
   placeholders such as `condition`), and the documentation that comes from the model or from the `@FML` and `@FMLAttribute` descriptions of the
   adapters, which are in English.
+- Slice 14, the `use` declarations (`UseContributor`): a template for each model slot of the adapters that the unit does not use yet, `use DIAGRAM` in
+  the header (before any import or typedef), or the class after `use`; the alias is the identifier of the adapter (the name of the slot when it has
+  several), to change. It replaces the template of the integrated editor (`UseCompletion`, removed; its adapter icon and HTML documentation are not
+  kept). It needs a unit of a last good parse: a file that never parsed has none. A qualified name being typed after `use` is not completed.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

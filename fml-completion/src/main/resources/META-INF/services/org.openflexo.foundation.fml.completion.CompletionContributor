@@ -7,3 +7,4 @@ org.openflexo.foundation.fml.completion.contributors.AnnotationContributor
 org.openflexo.foundation.fml.completion.contributors.MatchCriterionContributor
 org.openflexo.foundation.fml.completion.contributors.TechnologyContributor
 org.openflexo.foundation.fml.completion.contributors.JavaImportContributor
+org.openflexo.foundation.fml.completion.contributors.UseContributor
