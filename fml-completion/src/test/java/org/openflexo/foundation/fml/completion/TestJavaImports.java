@@ -49,6 +49,9 @@ public class TestJavaImports {
 		// Before the first declaration, the comments left above
 		assertTrue(choose("// header ; import x;\n/* a use; */\n@URI(\"u\")\nmodel A { f() { x = new ArrayLi| } }", "java.util.ArrayList")
 				.startsWith("// header ; import x;\n/* a use; */\nimport java.util.ArrayList;\n\n@URI(\"u\")\nmodel A"));
+		// The documentation comment of the model stays with it
+		assertTrue(choose("// header\n/** The shop */\n@URI(\"u\")\nmodel A { f() { x = new ArrayLi| } }", "java.util.ArrayList")
+				.startsWith("// header\nimport java.util.ArrayList;\n\n/** The shop */\n@URI(\"u\")\nmodel A"));
 		// The typedefs come after the imports
 		assertTrue(choose("use a.B as X;\ntypedef String as L;\nmodel A { f() { x = new ArrayLi| } }", "java.util.ArrayList")
 				.startsWith("use a.B as X;\nimport java.util.ArrayList;\ntypedef"));

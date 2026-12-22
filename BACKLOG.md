@@ -2503,7 +2503,7 @@ be reused by the server.
 - Slice 12, the classes of the Java platform that the unit does not import (`JavaImportContributor`): the public classes of the exported packages of
   the `java.*` modules of the running JDK, indexed once by simple name. Proposed where a type or an expression is written, once two letters of a class
   name are typed (the first a capital), after what the language and the unit know when the case is the same; each with the `import` it needs, added with
-  it (after the last import, else after the last `use` or `namespace`, else before the first declaration, comments left above). The server gives it as an
+  it (after the last import, else after the last `use` or `namespace`, else before the first declaration and its documentation comment, the other comments left above). The server gives it as an
   additional edit, the editor adds it at the insertion, in the same undo. Not done: the classes of the class path other than the platform (those of the
   technology adapters); the time of the first request, which builds the index, is not measured.
 - Slice 13, declaring a model slot or a role (found by the user: the model slot was missing after `with`): the model slot of an adapter is proposed
@@ -2558,7 +2558,8 @@ be reused by the server.
   marks; the `use` alias of FML-RT was `FML@RT`, which does not parse; a `;` (or `as X`) already written was doubled; a list of Java classes cut at 30
   did not say it was incomplete and could lose `Set`; a model imported through a namespace was imported again; `get`/`set` took the first word of the
   type (`List`, `java`); no type after `match`, `end match` or in `<…>`; header declarations proposed below the annotations or above a `namespace`.
-  To decide: an added `import` goes below every comment, so it separates the documentation comment of the model from it; only eight documentation tags
+  An added `import` goes above the documentation comment of the
+  first declaration (decided with the user). To decide: only eight documentation tags
   (no `@version`, `@todo`, `{@link}`); in the editor a template hides the keyword of the same name; the `*_template.description`, `todo_…` and
   `fixme_…` keys of the dictionaries have no reader left. Not fixed: no type in a cast `(It|`.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
@@ -2583,3 +2584,11 @@ relies on). Texts shown by the proposals follow `.claude/rules/localization.md`.
   context-dependent case (after a dot, a type).
 - The integrated editor completes through the engine (`UI-F-5`); the old `rstasupport` completion classes are removed.
 - Response time measured on a representative model; the new texts localized in English, French and Dutch.
+
+### CORE-F-44 — The FML language server follows the folders added to and removed from the workspace of the client  ·  `TODO`
+
+**Problem (2026-12-22).** The server declares no workspace folder capability and ignores `workspace/didChangeWorkspaceFolders`:
+the folders are those of `initialize`. In Eclipse (`ECLIPSE-F-1` in openflexo-eclipse) one server serves every project of the
+workspace: a project opened or created afterwards is not a resource center, and a closed one stays.
+
+**Goal.** Declare the capability, add and remove the resource center of a folder on the notification.

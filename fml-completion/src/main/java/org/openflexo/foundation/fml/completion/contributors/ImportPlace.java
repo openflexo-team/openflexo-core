@@ -10,7 +10,7 @@ import org.openflexo.foundation.fml.completion.TextRange;
 
 /**
  * Where an {@code import} is added in a unit, in the order the grammar imposes (spec 3.1: namespaces, uses, imports, typedefs): after the last
- * import, else after the last {@code use}, else after the last {@code namespace}, else before the first declaration, comments left above.
+ * import, else after the last {@code use}, else after the last {@code namespace}, else before the first declaration and its documentation comment, the other comments left above.
  */
 final class ImportPlace {
 
@@ -72,7 +72,25 @@ final class ImportPlace {
 		while (first < code.length() && Character.isWhitespace(code.charAt(first))) {
 			first++;
 		}
-		return new TextEdit(TextRange.empty(first), "import " + imported + ";\n\n");
+		return new TextEdit(TextRange.empty(aboveDocumentation(first)), "import " + imported + ";\n\n");
+	}
+
+	/**
+	 * @return where to write above the declaration that begins at {@code declaration}: before its documentation comment, which stays with it;
+	 *         the comments above that one stay above
+	 */
+	private int aboveDocumentation(int declaration) {
+		int end = declaration;
+		while (end > 0 && Character.isWhitespace(text.charAt(end - 1))) {
+			end--;
+		}
+		if (text.startsWith("*/", end - 2)) {
+			int start = text.lastIndexOf("/*", end - 2);
+			if (start >= 0 && text.startsWith("/**", start)) {
+				return start;
+			}
+		}
+		return declaration;
 	}
 
 	private static String blank(String text) {
