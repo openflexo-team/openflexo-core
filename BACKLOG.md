@@ -2455,8 +2455,8 @@ be reused by the server.
   actions (in a body), the fetch requests (in a `select`) or the behaviours (`… name() with`) of the adapter; after `with` with no alias, the roles and the
   aliases; where a statement begins, the aliases (`ALIAS::`); in the parentheses of one of them, the names of its parameters (`name = `, those already
   given left out, from the `@FMLAttribute`s). The types that the model slots and their roles bring are part of the type names. Tried with the FML-RT
-  adapter only (the other adapters are not on the classpath of the tests); the behaviours of an adapter are not tried. The editor keeps its own
-  completion of the model slot and role declarations (`UI-F-5`), which is now partly a duplicate. Not done: the values of the parameters, the
+  adapter only (the other adapters are not on the classpath of the tests); the behaviours of an adapter are not tried. (The editor's own completion of
+  these declarations was removed in slice 13.) Not done: the values of the parameters, the
   technology-specific types written with parameters (`Row(sheet = s)`).
 - Slice 12, the classes of the Java platform that the unit does not import (`JavaImportContributor`): the public classes of the exported packages of
   the `java.*` modules of the running JDK, indexed once by simple name. Proposed where a type or an expression is written, once two letters of a class
@@ -2464,6 +2464,11 @@ be reused by the server.
   it (after the last import, else after the last `use` or `namespace`, else before the first declaration, comments left above). The server gives it as an
   additional edit, the editor adds it at the insertion, in the same undo. Not done: the classes of the class path other than the platform (those of the
   technology adapters); the time of the first request, which builds the index, is not measured.
+- Slice 13, declaring a model slot or a role (found by the user: the model slot was missing after `with`): the model slot of an adapter is proposed
+  after `with` next to its roles (it is bound to a property in the same way, spec 6.5), with its parameters; where a member begins, the templates
+  `declare <ModelSlot>` and `declare <Role>` (`Type name with ALIAS::Class(required = …);`), for what the `use` declarations offer, before the type
+  names. They replace those of the integrated editor, whose three classes are removed; the icons of the adapters and the HTML reference documentation
+  that they showed are not kept (the documentation is the code).
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

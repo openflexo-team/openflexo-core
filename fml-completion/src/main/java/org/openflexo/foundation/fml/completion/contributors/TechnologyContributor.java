@@ -1,5 +1,6 @@
 package org.openflexo.foundation.fml.completion.contributors;
 
+import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.openflexo.foundation.fml.FMLModelContext.FMLEntity;
 import org.openflexo.foundation.fml.FMLModelContext.FMLProperty;
 import org.openflexo.foundation.fml.FMLModelFactory;
 import org.openflexo.foundation.fml.FMLObject;
+import org.openflexo.foundation.fml.FlexoRole;
 import org.openflexo.foundation.fml.UseModelSlotDeclaration;
 import org.openflexo.foundation.fml.annotations.FML;
 import org.openflexo.foundation.fml.completion.CompletionContext;
@@ -24,17 +26,22 @@ import org.openflexo.foundation.fml.completion.Segment;
 import org.openflexo.foundation.fml.completion.Site;
 import org.openflexo.foundation.fml.rt.FMLRTModelSlot;
 import org.openflexo.foundation.technologyadapter.ModelSlot;
+import org.openflexo.foundation.technologyadapter.TechnologyAdapter;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
 
 /**
  * What the technology adapters declared with {@code use} bring (spec 6.5, 7.8, 10.10): after {@code ALIAS::} or {@code with}, the roles, the
  * edition actions, the fetch requests or the behaviours of the adapter, according to where it is written; in the arguments of one of them, the
- * names of its parameters ({@code name = }); where a statement begins, the aliases.
+ * names of its parameters ({@code name = }); where a statement begins, the aliases; where a member begins, the template that declares a
+ * property bound to a model slot or to a role ({@code declare …}).
  */
 public class TechnologyContributor implements CompletionContributor {
 
 	private static final double RELEVANCE = 20;
 	private static final double ALIAS = 7;
+	/** Before the types: there are few of them, and they are what a unit that uses an adapter declares */
+	private static final double DECLARATION = 21;
+	private static final List<String> VISIBILITIES = List.of("public", "private", "protected");
 
 	/** The kind of object an adapter writes at a place */
 	private enum What {
@@ -43,7 +50,7 @@ public class TechnologyContributor implements CompletionContributor {
 
 	@Override
 	public Set<Site> sites() {
-		return Set.of(Site.TECHNOLOGY_OBJECT, Site.NAMED_ARGUMENT, Site.STATEMENT);
+		return Set.of(Site.TECHNOLOGY_OBJECT, Site.NAMED_ARGUMENT, Site.STATEMENT, Site.DECLARATION_BODY);
 	}
 
 	@Override
@@ -59,6 +66,12 @@ public class TechnologyContributor implements CompletionContributor {
 			}
 			return;
 		}
+		if (context.site() == Site.DECLARATION_BODY) {
+			if (service != null && context.statementTokens().stream().allMatch(VISIBILITIES::contains)) {
+				declarations(context, sink, unit, service);
+			}
+			return;
+		}
 		TechnologyRef ref = context.technology();
 		if (ref == null || service == null) {
 			return;
@@ -71,10 +84,10 @@ public class TechnologyContributor implements CompletionContributor {
 		for (Class<? extends ModelSlot<?, ?>> slot : slotsOf(unit, ref.alias())) {
 			for (Class<? extends FMLObject> type : objectsOf(service, slot, what)) {
 				FML fml = type.getAnnotation(FML.class);
-				if (fml != null) {
-					sink.add(FMLCompletion.of(fml.value(), Kind.TYPE, Insertion.text(context.replaceRange(), fml.value()))
-							.withDetail(type.getSimpleName()).withDocumentation(fml.description().isEmpty() ? null : fml::description)
-							.withRelevance(RELEVANCE));
+				String name = keywordOf(type, slot);
+				if (name != null) {
+					sink.add(FMLCompletion.of(name, Kind.TYPE, Insertion.text(context.replaceRange(), name)).withDetail(type.getSimpleName())
+							.withDocumentation(fml == null || fml.description().isEmpty() ? null : fml::description).withRelevance(RELEVANCE));
 				}
 			}
 		}
@@ -90,6 +103,65 @@ public class TechnologyContributor implements CompletionContributor {
 						.withDetail(use.getModelSlotClass().getSimpleName()).withRelevance(ALIAS));
 			}
 		}
+	}
+
+	/** @return the name the object is written with, or null when it has none; a model slot with no {@code @FML} is written by its class name */
+	private static String keywordOf(Class<? extends FMLObject> type, Class<? extends ModelSlot<?, ?>> slot) {
+		FML fml = type.getAnnotation(FML.class);
+		if (fml != null) {
+			return fml.value();
+		}
+		return type == slot ? type.getSimpleName() : null;
+	}
+
+	/**
+	 * {@code declare <ModelSlot>} and {@code declare <Role>}, for what the units declared with {@code use} offer: the property with its type,
+	 * the {@code with} and the required parameters; the name and the values are left to fill in
+	 */
+	private static void declarations(CompletionContext context, CompletionSink sink, FMLCompilationUnit unit, TechnologyAdapterService service) {
+		for (UseModelSlotDeclaration use : unit.getAccessibleUseDeclarations()) {
+			Class<? extends ModelSlot<?, ?>> slot = use.getModelSlotClass();
+			if (slot == null) {
+				continue;
+			}
+			declaration(context, sink, unit, service, use.getAbbrev(), slot, TypeUtils.getTypeArgument(slot, ModelSlot.class, 0), "modelSlot",
+					slot, "declare_model_slot_($object.simpleName)");
+			List<?> roles = (List<?>) (List) service.getAvailableFlexoRoleTypes((Class) slot);
+			for (Object role : roles) {
+				Class<? extends FMLObject> roleClass = (Class<? extends FMLObject>) role;
+				declaration(context, sink, unit, service, use.getAbbrev(), roleClass,
+						TypeUtils.getTypeArgument(roleClass, FlexoRole.class, 0), "role", slot, "declare_flexo_role_($object.simpleName)");
+			}
+		}
+	}
+
+	private static void declaration(CompletionContext context, CompletionSink sink, FMLCompilationUnit unit, TechnologyAdapterService service,
+			String alias, Class<? extends FMLObject> type, Type dataType, String propertyName, Class<? extends ModelSlot<?, ?>> slot,
+			String descriptionKey) {
+		Class<?> raw = dataType != null ? TypeUtils.getRawType(dataType) : null;
+		List<Segment> template = new ArrayList<>();
+		template.add(new Segment.Placeholder(1, raw != null && raw != Object.class ? raw.getSimpleName() : "Type"));
+		template.add(new Segment.Text(" "));
+		template.add(new Segment.Placeholder(2, propertyName));
+		template.add(new Segment.Text(" with " + (alias != null ? alias + "::" : "") + type.getSimpleName() + "("));
+		FMLEntity<?> entity = FMLModelContext.getFMLEntity((Class) type, unit.getFMLModelFactory());
+		int index = 3;
+		if (entity != null) {
+			for (FMLProperty<?, ?> property : entity.getProperties()) {
+				if (property.isRequired()) {
+					template.add(new Segment.Text((index == 3 ? "" : ", ") + property.getName() + " = "));
+					template.add(new Segment.Placeholder(index++, "value"));
+				}
+			}
+		}
+		template.add(new Segment.Text(");"));
+		template.add(Segment.CURSOR);
+		TechnologyAdapter<?> adapter = service.getTechnologyAdapterForModelSlot((Class) slot);
+		Insertion insertion = new Insertion(context.replaceRange(), template);
+		String code = insertion.plainText();
+		sink.add(FMLCompletion.of("declare " + type.getSimpleName(), Kind.SNIPPET, insertion)
+				.withDetail(adapter != null ? adapter.getLocales().localizedForKeyWithParams(descriptionKey, type) : null)
+				.withDocumentation(() -> code).withRelevance(DECLARATION));
 	}
 
 	private static What whatAt(CompletionContext context) {
@@ -121,6 +193,8 @@ public class TechnologyContributor implements CompletionContributor {
 		switch (what) {
 			case ROLE:
 				objects.addAll((List) service.getAvailableFlexoRoleTypes((Class) slot));
+				// The model slot itself is bound to a property in the same way (spec 6.5)
+				objects.add(slot);
 				break;
 			case BEHAVIOUR:
 				objects.addAll((List) service.getAvailableFlexoBehaviourTypes((Class) slot));
@@ -141,8 +215,8 @@ public class TechnologyContributor implements CompletionContributor {
 		for (Class<? extends ModelSlot<?, ?>> slot : slotsOf(unit, ref.alias())) {
 			for (What what : What.values()) {
 				for (Class<? extends FMLObject> type : objectsOf(service, slot, what)) {
-					FML fml = type.getAnnotation(FML.class);
-					if (fml != null && fml.value().equals(ref.keyword())) {
+					// A role or a model slot may be written with its class name too
+					if (ref.keyword().equals(keywordOf(type, slot)) || what == What.ROLE && ref.keyword().equals(type.getSimpleName())) {
 						parametersOf(context, sink, FMLModelContext.getFMLEntity((Class) type, factory), ref.given());
 					}
 				}

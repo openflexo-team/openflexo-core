@@ -60,9 +60,10 @@ public class TestTechnology extends OpenflexoTestCase {
 		List<String> fetch = labels(complete(RETURN, "    x = select Box with FMLRT::|"));
 		assertTrue(fetch.toString(), fetch.contains("SelectFlexoConceptInstance"));
 		assertFalse(fetch.contains("NewInstance"));
-		assertEquals(List.of("ConceptInstance", "PrimitiveRole"), labels(complete(MEMBER, "  Box b with FMLRT::|\n" + MEMBER)));
+		assertEquals(List.of("ConceptInstance", "ModelInstance", "PrimitiveRole"),
+				labels(complete(MEMBER, "  Box b with FMLRT::|\n" + MEMBER)));
 		// With no alias yet: the roles, and the aliases
-		assertEquals(List.of("ConceptInstance", "PrimitiveRole", "FMLRT"), labels(complete(MEMBER, "  Box b with |\n" + MEMBER)));
+		assertEquals(List.of("ConceptInstance", "ModelInstance", "PrimitiveRole", "FMLRT"), labels(complete(MEMBER, "  Box b with |\n" + MEMBER)));
 		// The prefix filters
 		assertEquals(List.of("NewInstance"), labels(complete(RETURN, "    FMLRT::New|")));
 	}
@@ -79,6 +80,28 @@ public class TestTechnology extends OpenflexoTestCase {
 		assertTrue(labels(complete(MEMBER, "  Box b with FMLRT::ConceptInstance(|\n" + MEMBER)).contains("container"));
 		// Nothing known of an unknown keyword
 		assertTrue(complete(MEMBER, "  Box b with Unknown(|\n" + MEMBER).items().isEmpty());
+	}
+
+	@Test
+	public void theTemplatesThatDeclareAModelSlotOrARole() throws Exception {
+		CompletionResult r = complete(MEMBER, "  |\n" + MEMBER);
+		assertTrue(labels(r).toString(),
+				labels(r).containsAll(List.of("declare FMLRTModelSlot", "declare FlexoConceptInstanceRole", "declare PrimitiveRole")));
+		// Before the types
+		assertTrue(labels(r).toString(), labels(r).indexOf("declare FMLRTModelSlot") < labels(r).indexOf("Box"));
+		FMLCompletion slot = complete(MEMBER, "  dec|\n" + MEMBER).items().stream().filter(c -> c.label().equals("declare FMLRTModelSlot"))
+				.findFirst().get();
+		assertEquals(Kind.SNIPPET, slot.kind());
+		assertTrue(slot.insertion().plainText(), slot.insertion().plainText().startsWith("FMLRTVirtualModelInstance modelSlot with FMLRT::FMLRTModelSlot("));
+		assertTrue(slot.insertion().plainText().endsWith(");"));
+		assertTrue(slot.detail(), slot.detail().contains("FMLRTModelSlot"));
+		// Not after the beginning of a declaration, nor in a body
+		assertTrue(labels(complete(MEMBER, "  public |\n" + MEMBER)).contains("declare FMLRTModelSlot"));
+		assertFalse(labels(complete(MEMBER, "  Box |\n" + MEMBER)).contains("declare FMLRTModelSlot"));
+		assertFalse(labels(complete(RETURN, "    |")).contains("declare FMLRTModelSlot"));
+		// The model slot is written by its keyword or by its class name: its parameters are known in both cases
+		assertEquals(labels(complete(MEMBER, "  Box b with FMLRT::ModelInstance(|\n" + MEMBER)),
+				labels(complete(MEMBER, "  Box b with FMLRT::FMLRTModelSlot(|\n" + MEMBER)));
 	}
 
 	@Test
