@@ -294,6 +294,17 @@ public class TestFMLCompletionRequest {
 	}
 
 	@Test
+	public void aJavaClassComesWithItsImport() throws Exception {
+		CompletionItem list = completeAfterTyping("    total = new ArrayLi|\n").stream().filter(i -> i.getDetail().equals("java.util.ArrayList"))
+				.findFirst().get();
+		assertEquals("ArrayList", list.getTextEdit().getNewText());
+		assertEquals(1, list.getAdditionalTextEdits().size());
+		assertEquals("\nimport java.util.ArrayList;", list.getAdditionalTextEdits().get(0).getNewText());
+		// After the import of B, the third line
+		assertEquals(2, list.getAdditionalTextEdits().get(0).getRange().getStart().getLine());
+	}
+
+	@Test
 	public void nothingFollowsADotThatDoesNotResolve() throws Exception {
 		assertTrue(completeAfterTyping("    return nothingLikeThis.|\n").isEmpty());
 	}
