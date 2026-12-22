@@ -2409,6 +2409,12 @@ be reused by the server.
   announces `(` and `,` as triggers of `textDocument/signatureHelp`. Not done: the editor does not show the signature (RSyntaxTextArea has its own
   parameter assistance); the technology actions with named arguments (`DIAGRAM::AddShape(name = …)`, spec 10.10.1) and the arguments of `new` are not
   completed; a comma inside a generic type of an argument counts as a separator.
+- Slice 9, the annotations (`AnnotationContributor`): after an `@`, those that mean something for what follows the caret (spec chapter 11): the model
+  (`URI`, `Version`, `Description`, `Author`, `Renderer`, `Inspector`, `UI`), a concept (the same without `URI` and `Version`), a property (`Description`), a
+  behaviour (`Description`, `UI`, `Visible`, `Enable`); before nothing, those of every member. Inside `@UI(`, the widgets of
+  `FlexoBehaviourArgument.WidgetType`. An annotation is inserted with its arguments to fill in, or its name only when they are already there; none is
+  proposed on a statement, an argument or an enum value. `@` is a trigger of the server and of the editor. Not done: the annotations of the technology
+  adapters (`@Table`, `@Property`), the named values (`@UI(default = …)`, `@Inspector(derived = …)`) and the values of the arguments.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

@@ -26,7 +26,7 @@ final class ContextAnalyzer {
 			return Site.NONE;
 		}
 		if (lx.afterAt) {
-			return Site.ANNOTATION_NAME;
+			return annotationSite(lx);
 		}
 		List<String> st = lx.statement;
 		String keyword = LexicalScanner.keywordOf(st);
@@ -44,6 +44,20 @@ final class ContextAnalyzer {
 			default:
 				return Site.NONE;
 		}
+	}
+
+	/**
+	 * An annotation precedes a declaration (spec 11.2): not a statement, nor an argument, nor a local variable. Inside the arguments of an
+	 * annotation, another one may be nested ({@code @UI(@TextField(...))}).
+	 */
+	private static Site annotationSite(LexicalContext lx) {
+		if (lx.enclosingAnnotation != null) {
+			return Site.ANNOTATION_NAME;
+		}
+		if (lx.parenDepth > 0 || !lx.braces.isEmpty() && lx.braces.get(lx.braces.size() - 1) != LexicalContext.BraceKind.DECLARATIONS) {
+			return Site.NONE;
+		}
+		return Site.ANNOTATION_NAME;
 	}
 
 	private static Site topLevelSite(LexicalContext lx, List<String> st, String keyword) {

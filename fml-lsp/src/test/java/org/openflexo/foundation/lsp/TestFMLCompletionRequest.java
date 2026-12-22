@@ -97,6 +97,7 @@ public class TestFMLCompletionRequest {
 		InitializeResult initialized = remote.initialize(params).get(10, TimeUnit.SECONDS);
 		CompletionOptions options = initialized.getCapabilities().getCompletionProvider();
 		assertTrue(options.getTriggerCharacters().contains("."));
+		assertTrue(options.getTriggerCharacters().contains("@"));
 		assertTrue(options.getResolveProvider());
 		assertEquals(List.of("(", ","), initialized.getCapabilities().getSignatureHelpProvider().getTriggerCharacters());
 		workspace.waitLoaded(60, TimeUnit.SECONDS);
@@ -267,6 +268,21 @@ public class TestFMLCompletionRequest {
 		// The names that fit the parameter come first: total is an int, item is not
 		List<CompletionItem> items = completeAfterTyping("    return item.describe(\"x\", |\n");
 		assertTrue(find(items, "total").getSortText().compareTo(find(items, "item").getSortText()) < 0);
+	}
+
+	@Test
+	public void annotationsAfterAnAtSign() throws Exception {
+		String typed = A_TEXT.replace("  int total;\n", "  @|\n  int total;\n");
+		int caret = typed.indexOf('|');
+		String text = typed.replace("|", "");
+		remote.getTextDocumentService().didChange(new DidChangeTextDocumentParams(new VersionedTextDocumentIdentifier(aUri, ++version),
+				List.of(new TextDocumentContentChangeEvent(text))));
+		String upTo = text.substring(0, caret);
+		List<CompletionItem> items = complete(aUri, (int) upTo.chars().filter(c -> c == '\n').count(), caret - (upTo.lastIndexOf('\n') + 1));
+		// Before a property
+		assertEquals(List.of("Description"), labels(items));
+		assertEquals("Description(\"${1:description}\")", items.get(0).getTextEdit().getNewText());
+		assertEquals(CompletionItemKind.Interface, items.get(0).getKind());
 	}
 
 	@Test

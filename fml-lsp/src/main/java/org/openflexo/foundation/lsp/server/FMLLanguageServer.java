@@ -106,8 +106,8 @@ public class FMLLanguageServer implements LanguageServer, LanguageClientAware {
 
         capabilities.setTextDocumentSync(TextDocumentSyncKind.Full); // Full document synchronization
         
-        // Completion support (CORE-F-42): the dot opens a member; the documentation is resolved on demand
-        CompletionOptions completionOptions = new CompletionOptions(true, java.util.Arrays.asList("."));
+        // Completion support (CORE-F-42): the dot opens a member, the at sign an annotation; the documentation is resolved on demand
+        CompletionOptions completionOptions = new CompletionOptions(true, java.util.Arrays.asList(".", "@"));
         capabilities.setCompletionProvider(completionOptions);
         // The arguments of a call: opened by the parenthesis, followed by the commas
         capabilities.setSignatureHelpProvider(new SignatureHelpOptions(java.util.Arrays.asList("(", ",")));

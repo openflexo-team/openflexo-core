@@ -56,6 +56,7 @@ public final class LexicalContext {
 	final boolean afterAt;
 	final boolean afterDot;
 	final boolean nonCode;
+	final String enclosingAnnotation;
 	final List<BraceKind> braces;
 	final List<Scope> scopes;
 	final List<String> statement;
@@ -65,7 +66,7 @@ public final class LexicalContext {
 	final String lastEndedStatementKeyword;
 	final List<String> topLevelKeywords;
 
-	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, List<Scope> scopes,
+	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, String enclosingAnnotation, List<Scope> scopes,
 			List<String> statement, int parenDepth, CallSite call, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
 		this.prefix = prefix;
 		this.replaceRange = replaceRange;
@@ -74,6 +75,7 @@ public final class LexicalContext {
 		this.afterAt = afterAt;
 		this.afterDot = afterDot;
 		this.nonCode = nonCode;
+		this.enclosingAnnotation = enclosingAnnotation;
 		this.scopes = List.copyOf(scopes);
 		this.braces = scopes.stream().map(Scope::kind).toList();
 		this.statement = List.copyOf(statement);

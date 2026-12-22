@@ -113,6 +113,16 @@ public final class CompletionContext {
 		return expected;
 	}
 
+	/** @return the annotation whose arguments the caret is in ({@code UI} for {@code @UI(@|}), or null */
+	public String enclosingAnnotation() {
+		return lexical.enclosingAnnotation;
+	}
+
+	/** @return true when the caret is before or after the braces of every declaration: the place of the annotations of the model */
+	public boolean isAtTopLevel() {
+		return lexical.braces.isEmpty();
+	}
+
 	/** @return the tokens of the current statement before the word, without its annotations ({@code public}, {@code abstract}, {@code concept}...) */
 	public List<String> statementTokens() {
 		return lexical.statement;
