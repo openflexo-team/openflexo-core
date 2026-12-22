@@ -27,10 +27,17 @@ public class CommentContributor implements CompletionContributor {
 	@Override
 	public void contribute(CompletionContext context, CompletionSink sink) {
 		int start = context.replaceRange().start();
-		if (context.site() == Site.DOCUMENTATION_COMMENT && start > 0 && context.request().text().charAt(start - 1) == '@') {
+		String text = context.request().text();
+		char before = start > 0 ? text.charAt(start - 1) : ' ';
+		boolean inTag = context.site() == Site.DOCUMENTATION_COMMENT && before == '@' && (start < 2 || isSeparator(text.charAt(start - 2)));
+		if (inTag) {
 			for (String tag : TAGS) {
 				sink.add(FMLCompletion.of("@" + tag, Kind.KEYWORD, Insertion.text(context.replaceRange(), tag + " ")).withFilterText(tag));
 			}
+			return;
+		}
+		// A mark is a word of its own: the dot that ends a sentence, or an at sign, asks for nothing
+		if (!isSeparator(before)) {
 			return;
 		}
 		String prefix = context.prefix();
@@ -39,5 +46,9 @@ public class CommentContributor implements CompletionContributor {
 				sink.add(FMLCompletion.of(mark + ":", Kind.KEYWORD, Insertion.text(context.replaceRange(), mark + ": ")).withFilterText(mark));
 			}
 		}
+	}
+
+	private static boolean isSeparator(char c) {
+		return Character.isWhitespace(c) || c == '*' || c == '/';
 	}
 }

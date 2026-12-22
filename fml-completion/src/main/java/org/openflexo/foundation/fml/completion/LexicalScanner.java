@@ -328,11 +328,19 @@ final class LexicalScanner {
 		String introducer = keywordOf(header);
 		int open = header.indexOf("(");
 		if (open <= 0) {
-			return new Scope(BraceKind.BLOCK, introducer, null, -1);
+			// "List<Box> boxes {": what is written before the name is the type of a property
+			return new Scope(BraceKind.BLOCK, introducer, null, -1, typeBefore(header));
 		}
 		// A behaviour: the name is the identifier before the first parenthesis (create::init(...) is named init)
 		String name = isName(header.get(open - 1)) ? header.get(open - 1) : null;
 		return new Scope(BraceKind.BLOCK, introducer, name, arityOf(header, open));
+	}
+
+	/** The type written in the header of a property: its tokens without the modifiers and without the name */
+	private static String typeBefore(List<String> header) {
+		List<String> tokens = new ArrayList<>(header);
+		tokens.removeIf(MODIFIERS::contains);
+		return tokens.size() < 2 ? null : glue(tokens.subList(0, tokens.size() - 1));
 	}
 
 	/** The arguments between the parenthesis that begins at {@code open} and its closing one: top-level commas plus one, 0 for none */

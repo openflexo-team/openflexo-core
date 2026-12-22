@@ -2554,6 +2554,13 @@ be reused by the server.
   integrated editor has no completion of its own left: everything comes from the engine (its comment and documentation providers, its two caches and
   its jar completions are removed; no jar was ever added to the latter). Left: the Java support code of `rstasupport` that the editor still uses for
   links and tooltips, to clean in `UI-F-5`.
+- Review of slices 7 to 19 (2026-12-22): fixed, each with a test (`TestReviewedCases`): the dot or the at sign that ends a word of a comment opened the
+  marks; the `use` alias of FML-RT was `FML@RT`, which does not parse; a `;` (or `as X`) already written was doubled; a list of Java classes cut at 30
+  did not say it was incomplete and could lose `Set`; a model imported through a namespace was imported again; `get`/`set` took the first word of the
+  type (`List`, `java`); no type after `match`, `end match` or in `<…>`; header declarations proposed below the annotations or above a `namespace`.
+  To decide: an added `import` goes below every comment, so it separates the documentation comment of the model from it; only eight documentation tags
+  (no `@version`, `@todo`, `{@link}`); in the editor a template hides the keyword of the same name; the `*_template.description`, `todo_…` and
+  `fixme_…` keys of the dictionaries have no reader left. Not fixed: no type in a cast `(It|`.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

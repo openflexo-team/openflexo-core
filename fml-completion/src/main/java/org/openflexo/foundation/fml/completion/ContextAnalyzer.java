@@ -136,6 +136,9 @@ final class ContextAnalyzer {
 				return Site.TYPE;
 			}
 		}
+		if (lx.qualifier == null && !lx.braces.isEmpty() && isTypeArgument(st)) {
+			return Site.REFERENCE_TYPE;
+		}
 		// listen Event from expression (spec 7.7)
 		if (!lx.braces.isEmpty() && "listen".equals(keyword)) {
 			if (lx.qualifier == null && st.size() == 1) {
@@ -178,6 +181,12 @@ final class ContextAnalyzer {
 		return !token.isEmpty() && Character.isJavaIdentifierStart(token.charAt(0));
 	}
 
+	/** {@code List<|}: after the {@code <} of a type, whose name begins with a capital ({@code i < |} is a comparison) */
+	private static boolean isTypeArgument(List<String> st) {
+		int size = st.size();
+		return size >= 2 && "<".equals(st.get(size - 1)) && Character.isUpperCase(st.get(size - 2).charAt(0));
+	}
+
 	private static Site blockSite(LexicalContext lx, List<String> st, String keyword) {
 		if (lx.qualifier == null && isReferenceTypePlace(lx, st)) {
 			return Site.REFERENCE_TYPE;
@@ -209,7 +218,7 @@ final class ContextAnalyzer {
 		}
 		String last = st.get(st.size() - 1);
 		String beforeLast = st.size() > 1 ? st.get(st.size() - 2) : null;
-		return "new".equals(last) || "instanceof".equals(last) || "as".equals(last) || "select".equals(last) || "unique".equals(last) && "select".equals(beforeLast)
+		return "match".equals(last) || isTypeArgument(st) || "new".equals(last) || "instanceof".equals(last) || "as".equals(last) || "select".equals(last) || "unique".equals(last) && "select".equals(beforeLast)
 				|| lx.parenDepth == 1 && "(".equals(last) && "catch".equals(beforeLast);
 	}
 

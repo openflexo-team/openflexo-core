@@ -11,6 +11,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.NavigableMap;
 import java.util.Set;
@@ -29,6 +30,8 @@ final class JavaClassIndex {
 	private static final Logger logger = Logger.getLogger(JavaClassIndex.class.getPackage().getName());
 
 	private static NavigableMap<String, List<String>> bySimpleName;
+	private static final List<String> FIRST_PACKAGES = List.of("java.util", "java.lang", "java.time", "java.io", "java.math",
+			"java.nio.file");
 	private static final Set<String> packages = new TreeSet<>();
 
 	private JavaClassIndex() {
@@ -65,21 +68,30 @@ final class JavaClassIndex {
 	 *         most {@code max}
 	 */
 	static List<String> publicClassesStartingWith(String prefix, int max) {
-		List<String> found = new ArrayList<>();
+		List<String> candidates = new ArrayList<>();
 		for (var entry : index().tailMap(prefix, true).entrySet()) {
 			if (!entry.getKey().startsWith(prefix)) {
 				break;
 			}
-			for (String qualified : entry.getValue()) {
-				if (isPublic(qualified)) {
-					found.add(qualified);
-					if (found.size() >= max) {
-						return found;
-					}
+			candidates.addAll(entry.getValue());
+		}
+		// The packages that are used the most come first: the list is cut, Set must not be lost behind the classes of AWT
+		candidates.sort(Comparator.comparingInt(JavaClassIndex::rankOfPackage));
+		List<String> found = new ArrayList<>();
+		for (String qualified : candidates) {
+			if (isPublic(qualified)) {
+				found.add(qualified);
+				if (found.size() >= max) {
+					break;
 				}
 			}
 		}
 		return found;
+	}
+
+	private static int rankOfPackage(String qualified) {
+		int i = FIRST_PACKAGES.indexOf(qualified.substring(0, qualified.lastIndexOf('.')));
+		return i < 0 ? FIRST_PACKAGES.size() : i;
 	}
 
 	private static boolean isPublic(String qualified) {

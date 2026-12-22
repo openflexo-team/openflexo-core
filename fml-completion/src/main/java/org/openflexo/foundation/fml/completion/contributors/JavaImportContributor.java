@@ -39,7 +39,12 @@ public class JavaImportContributor implements CompletionContributor {
 		if (context.typeExpectation() != CompletionContext.TypeExpectation.ANY) {
 			return;
 		}
-		if (context.qualifier() != null || prefix.length() < MIN_PREFIX || !Character.isUpperCase(prefix.charAt(0))) {
+		if (context.qualifier() != null || prefix.isEmpty() || !Character.isUpperCase(prefix.charAt(0))) {
+			return;
+		}
+		if (prefix.length() < MIN_PREFIX) {
+			// The classes come with the next letter: the front end has to ask again
+			sink.setIncomplete();
 			return;
 		}
 		ImportPlace place = new ImportPlace(context.request().text());
@@ -52,7 +57,11 @@ public class JavaImportContributor implements CompletionContributor {
 				taken.add(concept.getName());
 			}
 		}
-		List<String> classes = JavaClassIndex.publicClassesStartingWith(prefix, MAX);
+		List<String> classes = JavaClassIndex.publicClassesStartingWith(prefix, MAX + 1);
+		if (classes.size() > MAX) {
+			sink.setIncomplete();
+			classes = classes.subList(0, MAX);
+		}
 		for (String qualified : classes) {
 			String simple = qualified.substring(qualified.lastIndexOf('.') + 1);
 			if (taken.contains(simple) || taken.contains(qualified)) {

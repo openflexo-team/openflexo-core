@@ -110,7 +110,12 @@ public class KeywordContributor implements CompletionContributor {
 			for (String k : context.topLevelKeywords()) {
 				last = Math.max(last, HEADER_GROUPS.indexOf(k));
 			}
-			out.addAll(HEADER_GROUPS.subList(Math.max(last, 0), HEADER_GROUPS.size()));
+			if (context.isFollowedByNamespace()) {
+				out.add("namespace");
+			}
+			else if (!context.isAfterAnnotation()) {
+				out.addAll(HEADER_GROUPS.subList(Math.max(last, 0), HEADER_GROUPS.size()));
+			}
 		}
 		modifiers(tokens, out);
 		if (!tokens.contains("model")) {

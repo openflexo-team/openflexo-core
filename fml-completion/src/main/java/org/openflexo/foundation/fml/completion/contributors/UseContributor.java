@@ -50,8 +50,8 @@ public class UseContributor implements CompletionContributor {
 			}
 		}
 		else if (!context.statementTokens().isEmpty() || context.topLevelKeywords().contains("import")
-				|| context.topLevelKeywords().contains("typedef")) {
-			// spec 3.1: the use declarations come before the imports and the typedefs
+				|| context.topLevelKeywords().contains("typedef") || context.isAfterAnnotation() || context.isFollowedByNamespace()) {
+			// spec 3.1: namespaces, uses, imports, typedefs, then the annotations of the model
 			return;
 		}
 		TechnologyAdapterService service = unit.getServiceManager().getTechnologyAdapterService();
@@ -72,10 +72,18 @@ public class UseContributor implements CompletionContributor {
 					alias = alias + "2";
 				}
 				List<Segment> template = new ArrayList<>();
-				template.add(new Segment.Text((afterUse ? "" : "use ") + slot.getCanonicalName() + " as "));
-				template.add(new Segment.Placeholder(1, alias));
-				template.add(new Segment.Text(";"));
-				template.add(Segment.CURSOR);
+				if (afterUse && context.isFollowedBy("as ")) {
+					// The class of a declaration that is written already is being replaced
+					template.add(new Segment.Text(slot.getCanonicalName()));
+				}
+				else {
+					template.add(new Segment.Text((afterUse ? "" : "use ") + slot.getCanonicalName() + " as "));
+					template.add(new Segment.Placeholder(1, alias));
+					if (!context.isFollowedBy(";")) {
+						template.add(new Segment.Text(";"));
+					}
+					template.add(Segment.CURSOR);
+				}
 				Insertion insertion = new Insertion(context.replaceRange(), template);
 				String code = (afterUse ? "use " : "") + insertion.plainText();
 				sink.add(FMLCompletion.of(afterUse ? slot.getSimpleName() : "use " + alias, Kind.SNIPPET, insertion)
@@ -91,6 +99,7 @@ public class UseContributor implements CompletionContributor {
 		if (count > 1 && fml != null) {
 			return JavaUtils.getConstantJavaName(fml.value());
 		}
-		return adapter.getIdentifier();
+		// The identifier of an adapter is not always a name ("FML@RT")
+		return adapter.getIdentifier().replaceAll("[^A-Za-z0-9_]", "");
 	}
 }

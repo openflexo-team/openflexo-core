@@ -39,7 +39,7 @@ public class JavaPackageContributor implements CompletionContributor {
 		}
 		if (!qualifier.isEmpty()) {
 			for (String name : JavaClassIndex.publicClassesOf(qualifier)) {
-				sink.add(FMLCompletion.of(name, Kind.TYPE, Insertion.text(context.replaceRange(), name + ";"))
+				sink.add(FMLCompletion.of(name, Kind.TYPE, Insertion.text(context.replaceRange(), context.isFollowedBy(";") ? name : name + ";"))
 						.withDetail(qualifier + "." + name).withRelevance(CLASS));
 			}
 		}

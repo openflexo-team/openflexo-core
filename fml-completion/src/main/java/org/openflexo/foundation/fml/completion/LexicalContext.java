@@ -33,7 +33,10 @@ public final class LexicalContext {
 	 * @param arity
 	 *            the number of arguments of the behaviour, -1 when the header has no parenthesis
 	 */
-	public record Scope(BraceKind kind, String introducer, String name, int arity) {
+	public record Scope(BraceKind kind, String introducer, String name, int arity, String type) {
+		public Scope(BraceKind kind, String introducer, String name, int arity) {
+			this(kind, introducer, name, arity, null);
+		}
 	}
 
 	/**

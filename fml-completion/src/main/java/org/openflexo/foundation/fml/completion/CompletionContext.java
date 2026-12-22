@@ -4,6 +4,7 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.openflexo.connie.Bindable;
 import org.openflexo.connie.BindingModel;
@@ -150,7 +151,7 @@ public final class CompletionContext {
 		if ("new".equals(last)) {
 			return "fire".equals(before) ? TypeExpectation.EVENT : "throw".equals(before) ? TypeExpectation.EXCEPTION : TypeExpectation.ANY;
 		}
-		if ("select".equals(last) || "unique".equals(last) && "select".equals(before)) {
+		if ("select".equals(last) || "unique".equals(last) && "select".equals(before) || "match".equals(last)) {
 			return TypeExpectation.CONCEPT;
 		}
 		if ("(".equals(last) && "catch".equals(before) || t.contains("throws")) {
@@ -161,7 +162,11 @@ public final class CompletionContext {
 
 	/** @return the type written before the braces of the property the caret is in ({@link Site#PROPERTY_BLOCK}) */
 	public String propertyBlockType() {
-		return lexical.scopes.isEmpty() ? null : lexical.scopes.get(lexical.scopes.size() - 1).introducer();
+		if (lexical.scopes.isEmpty()) {
+			return null;
+		}
+		LexicalContext.Scope scope = lexical.scopes.get(lexical.scopes.size() - 1);
+		return scope.type() != null ? scope.type() : scope.introducer();
 	}
 
 	/** @return what the caret writes about a technology adapter ({@code ALIAS::|}), or null */
@@ -305,6 +310,26 @@ public final class CompletionContext {
 		}
 		FlexoConcept concept = unit() != null ? unit().lookupFlexoConceptWithName(name) : null;
 		return concept != null ? concept.getInstanceType() : null;
+	}
+
+	/** @return true when what follows the word being typed, on its line, begins with {@code token}: it is already written */
+	public boolean isFollowedBy(String token) {
+		String text = request.text();
+		int i = replaceRange().end();
+		while (i < text.length() && (text.charAt(i) == ' ' || text.charAt(i) == '\t')) {
+			i++;
+		}
+		return text.startsWith(token, i);
+	}
+
+	/** @return true when an annotation is written above the caret, at the top of the unit: the header is over */
+	public boolean isAfterAnnotation() {
+		return Pattern.compile("(?m)^[ \t]*@").matcher(request.text().substring(0, replaceRange().start())).find();
+	}
+
+	/** @return true when a {@code namespace} is declared below the caret: nothing else of the header may be written above it */
+	public boolean isFollowedByNamespace() {
+		return Pattern.compile("(?m)^[ \t]*namespace\\b").matcher(request.text().substring(replaceRange().end())).find();
 	}
 
 	/** @return the tokens of the current statement before the word, without its annotations ({@code public}, {@code abstract}, {@code concept}...) */
