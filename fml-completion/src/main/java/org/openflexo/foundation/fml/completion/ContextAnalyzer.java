@@ -113,6 +113,20 @@ final class ContextAnalyzer {
 		if (lx.qualifier == null && isReferenceTypePlace(lx, st)) {
 			return Site.REFERENCE_TYPE;
 		}
+		if (lx.qualifier == null && lx.clause != null) {
+			switch (lx.clause.stage()) {
+				case IN_WHERE:
+					// A where of a match gives properties of the concept; one of a select is an expression on selected
+					return lx.clause.atStartOfCriterion() && !lx.clause.isSelect() ? Site.MATCH_CRITERION : Site.EXPRESSION;
+				case AFTER_FROM:
+				case AFTER_TYPE:
+				case AFTER_IN:
+				case AFTER_WHERE:
+					return Site.CLAUSE;
+				default:
+					break;
+			}
+		}
 		if (lx.parenDepth > 0 || keyword != null && !isStatementStart(st)) {
 			return lx.qualifier != null ? Site.BINDING_MEMBER : Site.EXPRESSION;
 		}

@@ -52,6 +52,14 @@ public class FMLCompletionEngine {
 
 	public CompletionResult complete(CompletionRequest request) {
 		CompletionContext context = ContextAnalyzer.analyze(request);
+		try {
+			return complete(request, context);
+		} finally {
+			context.dispose();
+		}
+	}
+
+	private CompletionResult complete(CompletionRequest request, CompletionContext context) {
 		if (context.site() == Site.NONE) {
 			return CompletionResult.EMPTY;
 		}
@@ -91,6 +99,14 @@ public class FMLCompletionEngine {
 	 */
 	public SignatureHelp signatureHelp(CompletionRequest request) {
 		CompletionContext context = ContextAnalyzer.analyze(request);
+		try {
+			return signatureHelp(context);
+		} finally {
+			context.dispose();
+		}
+	}
+
+	private SignatureHelp signatureHelp(CompletionContext context) {
 		if (context.site() == Site.NONE || context.callSite() == null) {
 			return null;
 		}

@@ -49,6 +49,37 @@ public final class LexicalContext {
 	public record CallSite(String name, String qualifier, int argumentIndex) {
 	}
 
+	/**
+	 * The {@code select}, {@code match} or {@code begin match} the caret is in (spec 10.2, 10.9)
+	 *
+	 * @param action
+	 *            {@code select}, {@code match} or {@code begin match}
+	 * @param typeName
+	 *            the type looked for, as written ({@code Article}, {@code Other$Item})
+	 * @param stage
+	 *            where the caret is in the clause
+	 * @param atStartOfCriterion
+	 *            directly in the parentheses of the {@code where}, at the start of an argument
+	 */
+	public record Clause(String action, String typeName, Stage stage, boolean atStartOfCriterion) {
+		public enum Stage {
+			/** After the type: {@code from} comes next */
+			AFTER_TYPE,
+			/** After the matching set of a {@code match}: {@code from} comes next */
+			AFTER_IN,
+			/** After the source: {@code where} or {@code unmatched} */
+			AFTER_FROM,
+			/** Inside the parentheses of the {@code where} */
+			IN_WHERE,
+			/** After the closed {@code where} of a match: {@code unmatched} */
+			AFTER_WHERE
+		}
+
+		public boolean isSelect() {
+			return "select".equals(action);
+		}
+	}
+
 	final String prefix;
 	final TextRange replaceRange;
 	final String qualifier;
@@ -61,12 +92,13 @@ public final class LexicalContext {
 	final List<String> statement;
 	final int parenDepth;
 	final CallSite call;
+	final Clause clause;
 	final int squareDepth;
 	final String lastEndedStatementKeyword;
 	final List<String> topLevelKeywords;
 
 	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, List<Scope> scopes,
-			List<String> statement, int parenDepth, CallSite call, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
+			List<String> statement, int parenDepth, CallSite call, Clause clause, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
 		this.prefix = prefix;
 		this.replaceRange = replaceRange;
 		this.qualifier = qualifier;
@@ -79,6 +111,7 @@ public final class LexicalContext {
 		this.statement = List.copyOf(statement);
 		this.parenDepth = parenDepth;
 		this.call = call;
+		this.clause = clause;
 		this.squareDepth = squareDepth;
 		this.lastEndedStatementKeyword = lastEndedStatementKeyword;
 		this.topLevelKeywords = List.copyOf(topLevelKeywords);

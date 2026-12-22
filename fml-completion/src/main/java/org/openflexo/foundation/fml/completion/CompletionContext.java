@@ -4,6 +4,10 @@ import java.lang.reflect.Type;
 import java.util.List;
 
 import org.openflexo.connie.Bindable;
+import org.openflexo.connie.BindingModel;
+import org.openflexo.connie.BindingVariable;
+import org.openflexo.foundation.fml.FlexoConcept;
+import org.openflexo.foundation.fml.editionaction.FetchRequestCondition;
 
 /**
  * Where the caret is and what is known about it, computed once per request by {@link ContextAnalyzer} and read by the contributors.
@@ -22,6 +26,9 @@ public final class CompletionContext {
 	private boolean bindableRead;
 	private Type qualifierType;
 	private boolean qualifierTypeRead;
+	private Bindable disconnected;
+	private boolean disconnectedRead;
+	private BindingModel candidateModel;
 	private List<CallCandidate> callCandidates;
 	private boolean callCandidatesRead;
 
@@ -74,7 +81,7 @@ public final class CompletionContext {
 	/** @return the type of {@link #qualifier()} in the context of the caret; null when there is no qualifier or when it does not resolve */
 	public Type qualifierType() {
 		if (!qualifierTypeRead) {
-			qualifierType = lexical.qualifier == null ? null : UnitReader.typeOf(lexical.qualifier, bindable());
+			qualifierType = lexical.qualifier == null ? null : UnitReader.typeOf(lexical.qualifier, disconnectedBindable());
 			qualifierTypeRead = true;
 		}
 		return qualifierType;
@@ -82,7 +89,55 @@ public final class CompletionContext {
 
 	/** @return a bindable with the binding model and the factory of {@link #bindable()}, that is safe to build bindings on */
 	public Bindable disconnectedBindable() {
-		return bindable() == null ? null : UnitReader.disconnectedFrom(bindable());
+		if (!disconnectedRead) {
+			disconnectedRead = true;
+			if (bindable() != null) {
+				disconnected = UnitReader.disconnectedFrom(bindable());
+				addCandidateOfSelect();
+			}
+		}
+		return disconnected;
+	}
+
+	/** In the {@code where} of a {@code select}, the candidate under examination is {@code selected}, of the type looked for */
+	private void addCandidateOfSelect() {
+		LexicalContext.Clause clause = lexical.clause;
+		if (clause == null || !clause.isSelect() || clause.stage() != LexicalContext.Clause.Stage.IN_WHERE) {
+			return;
+		}
+		FlexoConcept concept = clauseConcept();
+		BindingModel base = disconnected.getBindingModel();
+		if (concept == null || base == null) {
+			return;
+		}
+		// Based on the model of the unit: it listens to it until disposed of
+		candidateModel = new BindingModel(base);
+		candidateModel.addToBindingVariables(new BindingVariable(FetchRequestCondition.SELECTED, concept.getInstanceType(), false));
+		disconnected = UnitReader.withBindingModel(disconnected, candidateModel);
+	}
+
+	/** @return the {@code select} or {@code match} the caret is in, or null */
+	public LexicalContext.Clause clause() {
+		return lexical.clause;
+	}
+
+	/** @return the concept that the {@link #clause()} looks for, or null when unknown */
+	public FlexoConcept clauseConcept() {
+		if (lexical.clause == null || request.unit() == null) {
+			return null;
+		}
+		// A nested concept of another unit is written Model$Concept: its own name is enough here
+		String name = lexical.clause.typeName();
+		name = name.substring(Math.max(name.lastIndexOf('$'), name.lastIndexOf('.')) + 1);
+		return request.unit().lookupFlexoConceptWithName(name);
+	}
+
+	/** Releases what the context listens to; the engine calls it once the request is answered */
+	void dispose() {
+		if (candidateModel != null) {
+			candidateModel.delete();
+			candidateModel = null;
+		}
 	}
 
 	/** @return the call whose arguments the caret is in ({@code first.greet("a", |}), or null */
@@ -93,7 +148,7 @@ public final class CompletionContext {
 	/** @return what that call may be calling (the overloads), empty when unknown. Computed on first use. */
 	public List<CallCandidate> callCandidates() {
 		if (!callCandidatesRead) {
-			callCandidates = UnitReader.candidatesOf(lexical.call, bindable());
+			callCandidates = UnitReader.candidatesOf(lexical.call, disconnectedBindable());
 			callCandidatesRead = true;
 		}
 		return callCandidates;

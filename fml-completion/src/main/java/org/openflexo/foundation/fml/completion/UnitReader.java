@@ -201,6 +201,29 @@ final class UnitReader {
 		return candidates;
 	}
 
+	/** @return a disconnected bindable with the binding factory of the context and another binding model */
+	static Bindable withBindingModel(Bindable context, BindingModel model) {
+		return new DefaultBindable() {
+			@Override
+			public BindingModel getBindingModel() {
+				return model;
+			}
+
+			@Override
+			public BindingFactory getBindingFactory() {
+				return context.getBindingFactory();
+			}
+
+			@Override
+			public void notifiedBindingDecoded(DataBinding<?> dataBinding) {
+			}
+
+			@Override
+			public void notifiedBindingChanged(DataBinding<?> dataBinding) {
+			}
+		};
+	}
+
 	static Bindable disconnectedFrom(Bindable context) {
 		return new DefaultBindable() {
 			@Override

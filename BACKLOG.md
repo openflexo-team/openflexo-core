@@ -2445,6 +2445,12 @@ be reused by the server.
   only on a model or a concept, where it names a component. An annotation is inserted with its arguments to fill in, or its name only when they are already there; none is
   proposed on a statement, an argument or an enum value. `@` is a trigger of the server and of the editor. Not done: the annotations of the technology
   adapters (`@Table`, `@Property`), the named values (`@UI(default = …)`, `@Inspector(derived = …)`) and the values of the arguments.
+- Slice 10, `select` and `match` (spec 10.2, 10.9): the statement being typed is read for the clause the caret is in (it rarely parses). In the
+  `where` of a `select`, `selected` is a name of the type looked for, the nearest one, and its members are proposed (the candidate is added to a
+  binding model of the request, released when it is answered); in the `where` of a `match`, at the start of an argument, the properties of the
+  concept matched (`member = `), and no `selected`; after `=`, an ordinary expression. The keywords of the clauses are proposed where the grammar
+  expects them (`from`, `with`, `in`, `where`, `unmatched`). Not done: the types of the technology adapters (`select Row(sheet = s)`), the
+  parameters of `with Kind(…)`, the behaviours of `end match … unmatched:`.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
@@ -2455,7 +2461,7 @@ be reused by the server.
   trigger (no contributor yet). Fixed afterwards: the scope after an unfinished line earlier in the file (the lookup by names, above). Also open: a local declared after the caret is visible (the binding
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
-- Not done: the other contributors that read the unit (annotations, `select … where`, the types of the technology
+- Not done: the other contributors that read the unit (the types of the technology
   adapters declared with `use`, a Java type the unit does not import, with its import added), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
   localization of the texts of the proposals, the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
 

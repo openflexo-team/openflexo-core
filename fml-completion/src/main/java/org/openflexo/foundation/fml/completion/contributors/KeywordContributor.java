@@ -8,6 +8,7 @@ import org.openflexo.foundation.fml.completion.CompletionContext;
 import org.openflexo.foundation.fml.completion.CompletionContributor;
 import org.openflexo.foundation.fml.completion.CompletionSink;
 import org.openflexo.foundation.fml.completion.FMLCompletion;
+import org.openflexo.foundation.fml.completion.LexicalContext;
 import org.openflexo.foundation.fml.completion.Site;
 
 /**
@@ -37,7 +38,7 @@ public class KeywordContributor implements CompletionContributor {
 	@Override
 	public Set<Site> sites() {
 		return Set.of(Site.UNIT_TOP_LEVEL, Site.IMPORT, Site.USE_DECLARATION, Site.DECLARATION_BODY, Site.INHERITANCE_CLAUSE,
-				Site.STATEMENT, Site.EXPRESSION, Site.REFERENCE_TYPE);
+				Site.STATEMENT, Site.EXPRESSION, Site.REFERENCE_TYPE, Site.CLAUSE);
 	}
 
 	@Override
@@ -71,6 +72,9 @@ public class KeywordContributor implements CompletionContributor {
 				break;
 			case EXPRESSION:
 				expression(context, out);
+				break;
+			case CLAUSE:
+				clause(context, out);
 				break;
 			case REFERENCE_TYPE:
 				if ("select".equals(context.lastToken())) {
@@ -144,6 +148,42 @@ public class KeywordContributor implements CompletionContributor {
 		out.add("super");
 		if (context.isActionAllowed()) {
 			out.addAll(ACTION_KEYWORDS);
+		}
+	}
+
+	/** What may follow the part of a select or of a match that is written (spec 10.1) */
+	private static void clause(CompletionContext context, List<String> out) {
+		LexicalContext.Clause clause = context.clause();
+		if (clause == null) {
+			return;
+		}
+		boolean match = "match".equals(clause.action());
+		switch (clause.stage()) {
+			case AFTER_TYPE:
+				if (match) {
+					out.add("in");
+				}
+				if (clause.isSelect()) {
+					out.add("with");
+				}
+				out.add("from");
+				break;
+			case AFTER_IN:
+				out.add("from");
+				break;
+			case AFTER_FROM:
+				out.add("where");
+				if (match) {
+					out.add("unmatched");
+				}
+				break;
+			case AFTER_WHERE:
+				if (match) {
+					out.add("unmatched");
+				}
+				break;
+			default:
+				break;
 		}
 	}
 

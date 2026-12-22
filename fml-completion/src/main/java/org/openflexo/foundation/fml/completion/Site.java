@@ -27,6 +27,10 @@ public enum Site {
 	TYPE,
 	/** Where a reference type is written (a concept, a model, a Java class): after {@code extends}, {@code new}, {@code throws}, {@code catch (}, {@code select} */
 	REFERENCE_TYPE,
+	/** After the parts of a {@code select} or of a {@code match}: {@code from}, {@code where}, {@code in}, {@code unmatched} */
+	CLAUSE,
+	/** At the start of an argument of the {@code where} of a {@code match}: a property of the concept, which the argument gives a value to */
+	MATCH_CRITERION,
 	/** Nothing is known to be valid here (a comment, a string, a place that is not analysed yet): no proposal */
 	NONE
 }

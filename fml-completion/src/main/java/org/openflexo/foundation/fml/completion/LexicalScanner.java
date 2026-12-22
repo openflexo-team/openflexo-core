@@ -210,7 +210,7 @@ final class LexicalScanner {
 		String lastEnded = stack.isEmpty() ? lastEndedTop : stack.peek().lastEndedKeyword;
 		stack.descendingIterator().forEachRemaining(f -> scopes.add(f.scope));
 		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt,
-				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, callOf(statement, openParens), square,
+				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, callOf(statement, openParens), ClauseReader.read(statement, openParens), square,
 				lastEnded, topLevel);
 	}
 

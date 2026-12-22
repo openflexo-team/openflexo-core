@@ -286,6 +286,14 @@ public class TestFMLCompletionRequest {
 	}
 
 	@Test
+	public void theCandidateOfASelect() throws Exception {
+		// Item is a concept of an imported unit
+		List<CompletionItem> items = completeAfterTyping("    total = select Item from (this) where (selected.|\n");
+		assertTrue(labels(items).toString(), labels(items).containsAll(List.of("count", "label", "twice")));
+		assertEquals(List.of("from", "with"), labels(completeAfterTyping("    total = select Item |\n")));
+	}
+
+	@Test
 	public void nothingFollowsADotThatDoesNotResolve() throws Exception {
 		assertTrue(completeAfterTyping("    return nothingLikeThis.|\n").isEmpty());
 	}
