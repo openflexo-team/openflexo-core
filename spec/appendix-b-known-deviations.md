@@ -46,8 +46,6 @@ that leave a binding unresolved fail when they run instead of giving `null`. The
 |---|---|---|---|
 | `CORE-D-5` | a concept type with an empty URI is reported as resolved | §4.8 | — |
 | `CORE-D-16` | a namespace alias is not resolved in an annotation | §3.3, §11.3 | write the full address in `@URI` |
-| `CORE-D-34` | loading units that import each other logs transient *Unresolved type* warnings | §3.8 | none: ignore the transient ones |
-| `CORE-D-33` | the text rebuilt from the model is not always the text that was parsed | §1.1 | — |
 | `CORE-D-56` | a control statement whose body has no braces is saved with braces and a broken indentation | §8.1 | brace the bodies |
 
 ## B.5 Scripts

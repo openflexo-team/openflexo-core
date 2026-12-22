@@ -196,7 +196,5 @@ Loading a unit is a two-phase process on which a few rules depend.
 
 Units may import each other. The loader resolves such cycles: units that import each other are loaded
 together, and bindings of a unit whose imports are not finished are analysed again once they are (`CORE-D-14`).
-During that window, transient warnings of the form *Unresolved type* may be logged for types that end up resolved
-(`CORE-D-34`).
 
 A unit that fails to parse is registered as an empty unit and reported; the other units are not affected.

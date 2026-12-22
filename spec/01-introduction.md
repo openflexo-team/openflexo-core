@@ -20,7 +20,7 @@ FML is executed, not compiled to a stand-alone artefact. A `.fml` file is parsed
 *FML meta-model*), validated, and interpreted by the Openflexo runtime, which creates *instances* of the
 declared concepts and runs their behaviours (chapter 13). The object form can also be
 written back as FML text (the *pretty-print*), which is how a model edited in a graphical editor is saved;
-the text written back is equivalent to, but not always identical to, the text that was parsed (`CORE-D-33`).
+the text written back is equivalent to, but not always identical to, the text that was parsed (Appendix B).
 
 ## 1.2 Two textual surfaces, one grammar
 
