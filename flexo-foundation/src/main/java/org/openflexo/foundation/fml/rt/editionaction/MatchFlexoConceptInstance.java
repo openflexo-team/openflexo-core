@@ -45,8 +45,9 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Hashtable;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
 
 import org.openflexo.connie.DataBinding;
@@ -100,7 +101,7 @@ import org.openflexo.pamela.validation.ValidationIssue;
  * <p>
  * Beware:
  * <ul>
- * <li>a criterion whose value is null is ignored: it does not restrict the match;</li>
+ * <li>null is a value like another: a criterion whose value is null selects the instances whose property is null;</li>
  * <li>an instance is matched at most once in a matching set: a second match with the same criteria creates a new instance;</li>
  * <li>without {@code in}, the match uses the default matching set of the executing behaviour, whose unmatched instances are deleted when
  * the behaviour ends, and which is typed by the first match executed (known defect {@code CORE-D-1}): prefer an explicit matching
@@ -555,7 +556,7 @@ public interface MatchFlexoConceptInstance extends FMLRTAction<FlexoConceptInsta
 					}
 				}
 
-				Hashtable<FlexoProperty<?>, Object> criterias = new Hashtable<>();
+				Map<FlexoProperty<?>, Object> criterias = new HashMap<>();
 				for (MatchingCriteria mc : getMatchingCriterias()) {
 					FlexoProperty<?> criteriaProperty = mc.getFlexoProperty();
 					if (criteriaProperty == null) {
@@ -563,9 +564,9 @@ public interface MatchFlexoConceptInstance extends FMLRTAction<FlexoConceptInsta
 								+ "' is not a property of " + (getFlexoConceptType() != null ? getFlexoConceptType().getName() : "the matched concept")
 								+ ": a criterion is 'property = expression'");
 					}
-					Object value = mc.evaluateCriteriaValue(evaluationContext);
-					if (value != null) {
-						criterias.put(criteriaProperty, value);
+					// A criterion without any value is not written in the FML: it is not one (null is a value, an empty binding is not)
+					if (mc.getValue() != null && !mc.getValue().isUnset()) {
+						criterias.put(criteriaProperty, mc.evaluateCriteriaValue(evaluationContext));
 					}
 				}
 

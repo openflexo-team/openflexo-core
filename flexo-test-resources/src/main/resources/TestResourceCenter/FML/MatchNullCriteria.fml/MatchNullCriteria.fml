@@ -1,0 +1,33 @@
+/**
+ * CORE-D-112: a criterion of a match whose value is null selects the instances whose property is null.
+ */
+@URI("http://openflexo.org/test/TestResourceCenter/MatchNullCriteria.fml")
+public model MatchNullCriteria {
+
+	public matchWithoutHouse(String name) {
+		MatchingSet<Resident> residents = begin match Resident from this;
+		match Resident in residents from this where (name = name, house = null) unmatched: new Resident(name, null);
+	}
+
+	public matchHouse(String name, String house) {
+		MatchingSet<Resident> residents = begin match Resident from this;
+		match Resident in residents from this where (name = name, house = house) unmatched: new Resident(name, house);
+	}
+
+	public int residentCount() {
+		int n = 0;
+		for (Resident r : select Resident from this) {
+			n = n + 1;
+		}
+		return n;
+	}
+
+	public concept Resident {
+		String name;
+		String house;
+		create(String name, String house) {
+			this.name = name;
+			this.house = house;
+		}
+	}
+}

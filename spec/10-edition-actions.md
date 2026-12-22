@@ -225,7 +225,8 @@ the behaviour can bring up to date; a source that disappears takes its badge wit
 
 The `where` of a `match` is **not** that of a `select`. It states the properties of the instance to find as
 *qualified arguments*, `property = value`: the left side is a property of the concept matched, the right side a
-value. There is no `selected`. A criterion whose value is `null` is ignored.
+value. There is no `selected`. `null` is a value like another: a criterion whose value is `null`, written
+`p = null` or computed, selects the instances whose property `p` is `null`.
 
 An instance is matched **at most once** per matching set: matching the same source twice in one set creates a
 second instance.

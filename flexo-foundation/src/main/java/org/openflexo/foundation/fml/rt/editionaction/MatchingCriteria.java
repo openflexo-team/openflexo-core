@@ -69,8 +69,8 @@ import org.openflexo.pamela.annotations.Updater;
  * {@code book=b} in {@code match IndexEntry in entries from this where (book=b) unmatched: new IndexEntry(b);}.
  * <p>
  * The value ({@link #getValue()}) is evaluated in the context of the executing behaviour, and a matching instance must hold that value for
- * the property ({@link #getFlexoProperty()}). A value which is not set, not valid, or evaluated to null is ignored: the criterion does not
- * restrict the match.
+ * the property ({@link #getFlexoProperty()}). {@code null} is a value like another: a criterion evaluated to null selects the instances whose
+ * property is null. A criterion whose value is not set is ignored; an invalid or failing value is an error.
  */
 @ModelEntity
 @ImplementationClass(MatchingCriteria.MatchingCriteriaImpl.class)

@@ -107,6 +107,21 @@ Proven by `TestCoreD88` (fml-parser), `TestFMLErrorKinds.matchCriterionIsNotAPro
 
 ---
 
+### CORE-D-112 — A criterion of a `match` whose value is `null` is ignored  ·  `DONE`
+
+**Symptom.** `match X in set from c where (a = v, b = null)` did not look for an `X` whose `b` is `null`: it took the first
+unmatched instance with `a = v`, whatever its `b`. When every value was `null` (a variable that happens to be empty), the
+`match` took any unmatched instance. No message.
+
+**Cause.** `MatchFlexoConceptInstance.execute()` stored the criteria in a `Hashtable`, which refuses a `null` value, and
+skipped the criteria whose value was `null` to avoid the `NullPointerException`. The comparison itself
+(`areSameValue`) already handles `null`.
+
+**Fix (2026-12-22).** The criteria are stored in a `HashMap` and all of them are applied: `null` is a value like another. An
+instance that no longer satisfies a `null` criterion is not matched any more: another one is created, and the former one is left
+to the `end match` (without `in`, it is deleted when the behaviour ends). On a multiple property, `p = null` does not mean "empty".
+A criterion with no value at all (cleared in the inspector, absent from the text) is still ignored. Test: `AutomatedTests/TestMatchNullCriteria.fmlscript` (fml-cli-test).
+
 ## FML control structures and edition actions
 
 ### CORE-D-6 — A `do … while` loop executes its body once and ignores its condition  ·  `DONE`

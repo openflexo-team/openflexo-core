@@ -42,8 +42,8 @@ import org.openflexo.foundation.fml.rt.error.FMLExecutionException;
 import org.openflexo.foundation.fml.rt.error.FMLEvaluation;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Hashtable;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Logger;
 
 import org.openflexo.foundation.FlexoObject.FlexoObjectImpl;
@@ -195,13 +195,14 @@ public class MatchingSet {
 	 * @param criterias
 	 * @return
 	 */
-	public FlexoConceptInstance matchFlexoConceptInstance(Hashtable<FlexoProperty<?>, Object> criterias) throws FMLExecutionException {
+	public FlexoConceptInstance matchFlexoConceptInstance(Map<FlexoProperty<?>, Object> criterias) throws FMLExecutionException {
 		// System.out.println("MATCH fci on " + allInstances + " for " + flexoConceptType + " with " + criterias);
 		for (FlexoConceptInstance fci : unmatchedInstances) {
 			boolean allCriteriasMatching = true;
 			for (FlexoProperty<?> pr : criterias.keySet()) {
 				if (!FlexoObjectImpl.areSameValue(fci.getFlexoPropertyValueOrFail(pr), criterias.get(pr))) {
 					allCriteriasMatching = false;
+					break;
 				}
 			}
 			if (allCriteriasMatching) {

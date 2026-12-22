@@ -1,0 +1,20 @@
+// CORE-D-112: a null criterion value is a value, it does not make the criterion ignored.
+service ResourceCenterService add_temp_rc;
+virtualModel = load -r ["http://openflexo.org/test/TestResourceCenter/MatchNullCriteria.fml"];
+vmi = new MatchNullCriteria() with (name="d112");
+vmi.new Resident("alice", "h12");
+assert vmi.residentCount() == 1;
+// alice lives in h12: asking for alice without house finds nobody
+vmi.matchWithoutHouse("alice");
+assert vmi.residentCount() == 2;
+// the instance without house is found again
+vmi.matchWithoutHouse("alice");
+assert vmi.residentCount() == 2;
+// same with a value which is null at run time
+vmi.new Resident("bob", "h3");
+vmi.matchHouse("bob", null);
+assert vmi.residentCount() == 4;
+vmi.matchHouse("bob", null);
+assert vmi.residentCount() == 4;
+vmi.matchHouse("bob", "h3");
+assert vmi.residentCount() == 4;
