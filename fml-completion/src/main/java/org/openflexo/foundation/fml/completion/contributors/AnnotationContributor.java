@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import org.openflexo.foundation.fml.FlexoBehaviourArgument;
 import org.openflexo.foundation.fml.completion.CompletionContext;
 import org.openflexo.foundation.fml.completion.CompletionContributor;
 import org.openflexo.foundation.fml.completion.CompletionSink;
@@ -16,8 +15,9 @@ import org.openflexo.foundation.fml.completion.Site;
 
 /**
  * The annotations (spec chapter 11). After an {@code @}: those that mean something for the declaration that follows the caret (the model, a
- * concept, a property, a behaviour), and, in the arguments of {@code @UI}, the widgets of the arguments of a behaviour. A name the platform
- * does not know is kept like any other and does nothing, so only the known ones are proposed.
+ * concept, a property, a behaviour). A name the platform does not know is kept like any other and does nothing, so only the known ones are
+ * proposed. The widgets of the arguments of a behaviour ({@code @UI(@TextField(...))}) are a deprecated mechanism: they are not proposed, and
+ * {@code @UI} only on a concept, where it names a component.
  */
 public class AnnotationContributor implements CompletionContributor {
 
@@ -39,7 +39,7 @@ public class AnnotationContributor implements CompletionContributor {
 			annotation("Author", "@Author(\"…\")", Set.of(Target.MODEL, Target.CONCEPT), quoted("name")),
 			annotation("Renderer", "@Renderer(expression)", Set.of(Target.MODEL, Target.CONCEPT), single("name")),
 			annotation("Inspector", "@Inspector(\"File.inspector\")", Set.of(Target.MODEL, Target.CONCEPT), quoted("File.inspector")),
-			annotation("UI", "@UI(…)", Set.of(Target.MODEL, Target.CONCEPT, Target.BEHAVIOUR), List.of(new Segment.Cursor())),
+			annotation("UI", "@UI(\"File.fib\")", Set.of(Target.MODEL, Target.CONCEPT), quoted("File.fib")),
 			annotation("Visible", "@Visible(expression)", Set.of(Target.BEHAVIOUR), single("true")),
 			annotation("Enable", "@Enable(expression)", Set.of(Target.BEHAVIOUR), single("true")));
 
@@ -66,17 +66,6 @@ public class AnnotationContributor implements CompletionContributor {
 		int after = context.replaceRange().end();
 		// The arguments may be there already: only the name is written then
 		boolean hasArguments = nextNonBlank(text, after) == '(';
-		if (context.enclosingAnnotation() != null) {
-			if ("UI".equals(context.enclosingAnnotation())) {
-				for (FlexoBehaviourArgument.WidgetType widget : FlexoBehaviourArgument.WidgetType.values()) {
-					add(context, sink, widget.getAnnotation(), "@" + widget.getAnnotation() + "(value = \"argument\", label = \"key\")",
-							List.of(new Segment.Text("value = \""), new Segment.Placeholder(1, "argument"), new Segment.Text("\", label = \""),
-									new Segment.Placeholder(2, "key"), new Segment.Text("\"")),
-							hasArguments);
-				}
-			}
-			return;
-		}
 		Target target = context.isAtTopLevel() ? Target.MODEL : targetAfter(text, after);
 		for (Annotation annotation : ANNOTATIONS) {
 			if (target == Target.ANY_MEMBER

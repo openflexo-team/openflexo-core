@@ -14,7 +14,7 @@ import org.junit.Test;
 public class TestAnnotations {
 
 	private static final Set<String> CONCEPT = Set.of("Author", "Description", "Inspector", "Renderer", "UI");
-	private static final Set<String> BEHAVIOUR = Set.of("Description", "Enable", "UI", "Visible");
+	private static final Set<String> BEHAVIOUR = Set.of("Description", "Enable", "Visible");
 
 	private static Set<String> names(String text) {
 		return Set.copyOf(labels(text));
@@ -56,14 +56,10 @@ public class TestAnnotations {
 	}
 
 	@Test
-	public void theNestedAnnotationsOfUIAreTheWidgets() {
-		Set<String> widgets = names("model A {\n  @UI(@|\n  public void f(String s) { }\n}");
-		assertTrue(widgets.toString(), widgets.containsAll(List.of("TextField", "TextArea", "Checkbox", "IntegerWidget", "DropDown")));
-		assertFalse(widgets.contains("Description"));
-		assertTrue(names("model A { @UI(@TextField(value = \"a\"), @|").contains("TextArea"));
-		// Not in a string, nor in another annotation
+	public void nothingInTheArgumentsOfAnAnnotation() {
+		// The widgets of @UI on a behaviour are deprecated: nothing is proposed there
+		assertTrue(labels("model A {\n  @UI(@|\n  public void f(String s) { }\n}").isEmpty());
 		assertTrue(labels("model A { @Description(\"mail@|\") String s; }").isEmpty());
-		assertTrue(labels("model A { @Other(@|").isEmpty());
 		assertTrue(labels("model A { @UI(x = | }").isEmpty());
 	}
 
@@ -86,6 +82,6 @@ public class TestAnnotations {
 		assertEquals("@URI(\"…\")", uri.detail());
 		assertEquals("URI", first("@UR|(\"x\")\nmodel A { }").insertion().plainText());
 		assertEquals("Renderer(name)", first("model A { @Ren| concept B { } }").insertion().plainText());
-		assertEquals("Checkbox(value = \"argument\", label = \"key\")", first("model A { @UI(@Check| ) }").insertion().plainText());
+		assertEquals("UI(\"File.fib\")", first("model A { @U| concept B { } }").insertion().plainText());
 	}
 }

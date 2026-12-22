@@ -75,7 +75,6 @@ final class LexicalScanner {
 		Deque<int[]> openParens = new ArrayDeque<>();
 		int square = 0;
 		boolean nonCode = false;
-		String enclosingAnnotation = null;
 		int lastTokenEnd = -1;
 
 		int i = 0;
@@ -116,13 +115,8 @@ final class LexicalScanner {
 			else if (c == '@') {
 				int end = endOfAnnotation(text, i, codeEnd);
 				if (end < 0) {
-					// Inside the arguments of an annotation: only the name of a nested annotation is completed there
-					if (afterAt && !inString(text, i, codeEnd)) {
-						enclosingAnnotation = annotationName(text, i);
-					}
-					else {
-						nonCode = true;
-					}
+					// Inside the arguments of an annotation
+					nonCode = true;
 					break;
 				}
 				i = end;
@@ -216,7 +210,7 @@ final class LexicalScanner {
 		String lastEnded = stack.isEmpty() ? lastEndedTop : stack.peek().lastEndedKeyword;
 		stack.descendingIterator().forEachRemaining(f -> scopes.add(f.scope));
 		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt,
-				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, enclosingAnnotation, scopes, statement, paren, callOf(statement, openParens), square,
+				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, callOf(statement, openParens), square,
 				lastEnded, topLevel);
 	}
 
@@ -346,29 +340,6 @@ final class LexicalScanner {
 			}
 		}
 		return -1;
-	}
-
-	private static String annotationName(String text, int at) {
-		int i = at + 1;
-		while (i < text.length() && (isIdentPart(text.charAt(i)) || text.charAt(i) == '.')) {
-			i++;
-		}
-		return text.substring(at + 1, i);
-	}
-
-	/** @return true when an odd number of quotes precedes {@code limit}: the caret is inside a string */
-	private static boolean inString(String text, int from, int limit) {
-		boolean inString = false;
-		for (int i = from; i < limit; i++) {
-			char c = text.charAt(i);
-			if (inString && c == '\\') {
-				i++;
-			}
-			else if (c == '"') {
-				inString = !inString;
-			}
-		}
-		return inString;
 	}
 
 	/** @return the index after an annotation ({@code @Name} or {@code @Name(...)}), or -1 when its arguments are not closed before {@code limit} */

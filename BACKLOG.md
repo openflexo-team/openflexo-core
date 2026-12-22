@@ -234,6 +234,9 @@ match Holder in ms from this where (w = wr) unmatched: new Holder(wr)
   by default, as `MigrateLegacyParametersNotation` for `CORE-F-14`: the model decides, the text is edited, no re-serialization).
 - The `in` / `from` clauses and the keywords of the two statements are aligned too.
 
+**Decision (2026-12-22).** `null` is a value like another: `selected.p == null` selects the instances whose `p` is `null`, as `p = null`
+does since [`CORE-D-112`](./FIXED_DEFECTS.md). The two notations have the same meaning, so the migration is mechanical.
+
 **To settle.**
 - The matching engine compares the values of properties (a key per instance, `MatchingSet.matchFlexoConceptInstance(criterias)`). Evaluating
   any expression on each candidate replaces that comparison: what it costs on a large set, and whether `==` equalities are still recognised
@@ -2411,8 +2414,9 @@ be reused by the server.
   completed; a comma inside a generic type of an argument counts as a separator.
 - Slice 9, the annotations (`AnnotationContributor`): after an `@`, those that mean something for what follows the caret (spec chapter 11): the model
   (`URI`, `Version`, `Description`, `Author`, `Renderer`, `Inspector`, `UI`), a concept (the same without `URI` and `Version`), a property (`Description`), a
-  behaviour (`Description`, `UI`, `Visible`, `Enable`); before nothing, those of every member. Inside `@UI(`, the widgets of
-  `FlexoBehaviourArgument.WidgetType`. An annotation is inserted with its arguments to fill in, or its name only when they are already there; none is
+  behaviour (`Description`, `Visible`, `Enable`); before nothing, those of every member. The widgets of the arguments of a behaviour
+  (`@UI(@TextField(…))`, `FlexoBehaviourArgument.WidgetType`) are deprecated (decided with the user, 2026-12-22): they are not proposed, and `@UI`
+  only on a model or a concept, where it names a component. An annotation is inserted with its arguments to fill in, or its name only when they are already there; none is
   proposed on a statement, an argument or an enum value. `@` is a trigger of the server and of the editor. Not done: the annotations of the technology
   adapters (`@Table`, `@Property`), the named values (`@UI(default = …)`, `@Inspector(derived = …)`) and the values of the arguments.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
