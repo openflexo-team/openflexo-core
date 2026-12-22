@@ -13,6 +13,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NavigableMap;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -27,8 +29,35 @@ final class JavaClassIndex {
 	private static final Logger logger = Logger.getLogger(JavaClassIndex.class.getPackage().getName());
 
 	private static NavigableMap<String, List<String>> bySimpleName;
+	private static final Set<String> packages = new TreeSet<>();
 
 	private JavaClassIndex() {
+	}
+
+	/** @return the names of the packages directly under a package ({@code ""} for the roots), in order */
+	static List<String> packagesUnder(String packageName) {
+		index();
+		String start = packageName.isEmpty() ? "" : packageName + ".";
+		Set<String> found = new TreeSet<>();
+		for (String exported : packages) {
+			if (exported.startsWith(start)) {
+				int dot = exported.indexOf('.', start.length());
+				found.add(exported.substring(start.length(), dot < 0 ? exported.length() : dot));
+			}
+		}
+		return new ArrayList<>(found);
+	}
+
+	/** @return the simple names of the public classes of a package */
+	static List<String> publicClassesOf(String packageName) {
+		List<String> found = new ArrayList<>();
+		for (var entry : index().entrySet()) {
+			String qualified = packageName + "." + entry.getKey();
+			if (entry.getValue().contains(qualified) && isPublic(qualified)) {
+				found.add(entry.getKey());
+			}
+		}
+		return found;
 	}
 
 	/**
@@ -94,6 +123,7 @@ final class JavaClassIndex {
 		}
 		try (Stream<Path> files = Files.list(directory)) {
 			files.forEach(file -> {
+				packages.add(packageName);
 				String name = file.getFileName().toString();
 				if (name.endsWith(".class") && name.indexOf('$') < 0 && !name.endsWith("-info.class")) {
 					String simple = name.substring(0, name.length() - ".class".length());

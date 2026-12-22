@@ -100,6 +100,11 @@ public final class LexicalContext {
 	public record TechnologyRef(String alias, String keyword, List<String> given) {
 	}
 
+	/** The kind of comment the caret is in */
+	public enum Comment {
+		LINE, BLOCK, DOCUMENTATION
+	}
+
 	final String prefix;
 	final TextRange replaceRange;
 	final String qualifier;
@@ -107,6 +112,7 @@ public final class LexicalContext {
 	final boolean afterAt;
 	final boolean afterDot;
 	final boolean nonCode;
+	final Comment comment;
 	final List<BraceKind> braces;
 	final List<Scope> scopes;
 	final List<String> statement;
@@ -118,7 +124,7 @@ public final class LexicalContext {
 	final String lastEndedStatementKeyword;
 	final List<String> topLevelKeywords;
 
-	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, List<Scope> scopes,
+	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, Comment comment, List<Scope> scopes,
 			List<String> statement, int parenDepth, CallSite call, Clause clause, TechnologyRef technology, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
 		this.prefix = prefix;
 		this.replaceRange = replaceRange;
@@ -127,6 +133,7 @@ public final class LexicalContext {
 		this.afterAt = afterAt;
 		this.afterDot = afterDot;
 		this.nonCode = nonCode;
+		this.comment = comment;
 		this.scopes = List.copyOf(scopes);
 		this.braces = scopes.stream().map(Scope::kind).toList();
 		this.statement = List.copyOf(statement);

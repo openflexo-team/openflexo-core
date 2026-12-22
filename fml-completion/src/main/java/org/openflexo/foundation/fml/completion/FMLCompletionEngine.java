@@ -107,7 +107,8 @@ public class FMLCompletionEngine {
 	}
 
 	private SignatureHelp signatureHelp(CompletionContext context) {
-		if (context.site() == Site.NONE || context.callSite() == null) {
+		if (context.site() == Site.NONE || context.site() == Site.COMMENT || context.site() == Site.DOCUMENTATION_COMMENT
+				|| context.callSite() == null) {
 			return null;
 		}
 		int index = context.callSite().argumentIndex();

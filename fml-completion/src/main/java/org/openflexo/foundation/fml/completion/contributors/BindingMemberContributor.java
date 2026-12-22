@@ -1,6 +1,9 @@
 package org.openflexo.foundation.fml.completion.contributors;
 
 import java.lang.reflect.Type;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -56,14 +59,47 @@ public class BindingMemberContributor implements CompletionContributor {
 			if (sink.isCancelled()) {
 				return;
 			}
-			sink.add(simple(context, element));
+			if (element instanceof FlexoPropertyPathElement || isPublicInJava(parent.getType(), element.getPropertyName(), false)) {
+				sink.add(simple(context, element));
+			}
 		}
 		for (FunctionPathElement<?> element : factory.getAccessibleFunctionPathElements(parent, disconnected)) {
 			if (sink.isCancelled()) {
 				return;
 			}
-			sink.add(function(context, element));
+			if (element instanceof FlexoBehaviourPathElement || isPublicInJava(parent.getType(), element.getMethodName(), true)) {
+				sink.add(function(context, element));
+			}
 		}
+	}
+
+	/**
+	 * The binding factory lists the members of a Java class whatever their visibility ({@code coder} of a {@code String}): only the public ones
+	 * may be written. A type that is not a plain Java one (a concept) is left as it is.
+	 */
+	private static boolean isPublicInJava(Type type, String name, boolean method) {
+		if (!(type instanceof Class || type instanceof ParameterizedType)) {
+			return true;
+		}
+		Class<?> raw = TypeUtils.getBaseClass(type);
+		if (raw == null || raw.isArray() || raw.isPrimitive()) {
+			return true;
+		}
+		String capitalized = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+		for (Method m : raw.getMethods()) {
+			if (m.getName().equals(name) || !method && (m.getName().equals("get" + capitalized) || m.getName().equals("is" + capitalized))) {
+				return true;
+			}
+		}
+		if (!method) {
+			for (Field field : raw.getFields()) {
+				if (field.getName().equals(name)) {
+					return true;
+				}
+			}
+		}
+		// The methods of Object, which an interface does not list
+		return raw.isInterface() && ("class".equals(name) || isPublicInJava(Object.class, name, method));
 	}
 
 	private static FMLCompletion simple(CompletionContext context, SimplePathElement<?> element) {

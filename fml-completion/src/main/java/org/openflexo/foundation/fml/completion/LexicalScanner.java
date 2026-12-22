@@ -76,6 +76,7 @@ final class LexicalScanner {
 		Deque<int[]> openParens = new ArrayDeque<>();
 		int square = 0;
 		boolean nonCode = false;
+		LexicalContext.Comment comment = null;
 		int lastTokenEnd = -1;
 
 		int i = 0;
@@ -91,6 +92,7 @@ final class LexicalScanner {
 				}
 				if (eol >= codeEnd) {
 					nonCode = true;
+					comment = LexicalContext.Comment.LINE;
 					break;
 				}
 				i = eol + 1;
@@ -99,6 +101,7 @@ final class LexicalScanner {
 				int end = text.indexOf("*/", i + 2);
 				if (end < 0 || end + 2 > codeEnd) {
 					nonCode = true;
+					comment = text.startsWith("/**", i) ? LexicalContext.Comment.DOCUMENTATION : LexicalContext.Comment.BLOCK;
 					break;
 				}
 				i = end + 2;
@@ -211,7 +214,7 @@ final class LexicalScanner {
 		String lastEnded = stack.isEmpty() ? lastEndedTop : stack.peek().lastEndedKeyword;
 		stack.descendingIterator().forEachRemaining(f -> scopes.add(f.scope));
 		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt,
-				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, callOf(statement, openParens), ClauseReader.read(statement, openParens), technologyOf(statement, openParens), square,
+				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, comment, scopes, statement, paren, callOf(statement, openParens), ClauseReader.read(statement, openParens), technologyOf(statement, openParens), square,
 				lastEnded, topLevel);
 	}
 

@@ -233,6 +233,14 @@ public class TestBindingMembers extends OpenflexoTestCase {
 	}
 
 	@Test
+	public void onlyThePublicMembersOfAJavaClass() throws Exception {
+		List<String> labels = labels(complete("    String s = \"a\";\n    return;\n", "    String s = \"a\";\n    s.|"));
+		assertTrue(labels.toString(), labels.containsAll(List.of("length", "charAt", "substring", "class")));
+		assertFalse(labels.contains("coder"));
+		assertFalse(labels.contains("clone"));
+	}
+
+	@Test
 	public void noUnitNoMember() {
 		assertTrue(CompletionTestSupport.labels("model A { f() { x = a.| } }").isEmpty());
 	}

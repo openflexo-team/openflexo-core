@@ -9,3 +9,5 @@ org.openflexo.foundation.fml.completion.contributors.TechnologyContributor
 org.openflexo.foundation.fml.completion.contributors.JavaImportContributor
 org.openflexo.foundation.fml.completion.contributors.UseContributor
 org.openflexo.foundation.fml.completion.contributors.ModelImportContributor
+org.openflexo.foundation.fml.completion.contributors.JavaPackageContributor
+org.openflexo.foundation.fml.completion.contributors.CommentContributor

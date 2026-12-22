@@ -41,6 +41,10 @@ public enum Site {
 	AFTER_OPERAND,
 	/** After a part of a header of a behaviour: {@code from} of a listener, {@code throws} and {@code with} after the parameters */
 	SIGNATURE_CLAUSE,
+	/** In a comment */
+	COMMENT,
+	/** In a documentation comment: its tags too */
+	DOCUMENTATION_COMMENT,
 	/** Nothing is known to be valid here (a comment, a string, a place that is not analysed yet): no proposal */
 	NONE
 }

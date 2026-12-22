@@ -51,6 +51,9 @@ final class ContextAnalyzer {
 	}
 
 	private static Site siteOf(LexicalContext lx) {
+		if (lx.comment != null) {
+			return lx.comment == LexicalContext.Comment.DOCUMENTATION ? Site.DOCUMENTATION_COMMENT : Site.COMMENT;
+		}
 		if (lx.nonCode || lx.squareDepth > 0) {
 			return Site.NONE;
 		}

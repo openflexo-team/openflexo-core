@@ -86,8 +86,9 @@ public class TestSites {
 
 	@Test
 	public void noSiteInCommentsStringsAndAnnotationArguments() {
-		assertSite(Site.NONE, "model A { // a comment |\n }");
-		assertSite(Site.NONE, "model A { /* a comment | */ }");
+		assertSite(Site.COMMENT, "model A { // a comment |\n }");
+		assertSite(Site.COMMENT, "model A { /* a comment | */ }");
+		assertSite(Site.DOCUMENTATION_COMMENT, "model A { /** a comment | */ }");
 		assertSite(Site.NONE, "model A { foo() { x = \"a str| } }");
 		assertSite(Site.NONE, "model A { @Foo(a = | ) }");
 		// After the comment is closed

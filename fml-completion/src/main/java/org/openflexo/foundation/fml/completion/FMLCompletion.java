@@ -61,6 +61,10 @@ public record FMLCompletion(String label, Kind kind, String detail, Supplier<Str
 		return new FMLCompletion(label, kind, detail, documentation, insertion, additionalEdits, relevance, filterText, isDeprecated);
 	}
 
+	public FMLCompletion withFilterText(String text) {
+		return new FMLCompletion(label, kind, detail, documentation, insertion, additionalEdits, relevance, text, deprecated);
+	}
+
 	/** @return the text the typed prefix is matched against */
 	public String matchText() {
 		return filterText != null ? filterText : label;

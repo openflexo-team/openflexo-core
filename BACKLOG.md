@@ -2549,6 +2549,11 @@ be reused by the server.
   first after `=` (assignment, initial value of a declaration), after `return` and in `for (Type v : `. The expected type is known for a path, and for
   a declared type or a return type that is primitive, `String` or a concept: not a generic or a Java class. Members after a dot are not reordered. Left
   of the probe: the non-public Java members, and the completions of the integrated editor only.
+- Slice 19, the end of the probe: the members of a plain Java type are the public ones only; in an `import`, the packages and public classes of the JDK;
+  in a comment, `TODO:` and `FIXME:` (only for a word that begins with a capital, or none) and, after an `@` of a documentation comment, its tags. The
+  integrated editor has no completion of its own left: everything comes from the engine (its comment and documentation providers, its two caches and
+  its jar completions are removed; no jar was ever added to the latter). Left: the Java support code of `rstasupport` that the editor still uses for
+  links and tooltips, to clean in `UI-F-5`.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
