@@ -68,7 +68,7 @@ public class TemplateContributor implements CompletionContributor {
 		}
 	}
 
-	private static LocalizedDelegate localesOf(FMLCompilationUnit unit) {
+	static LocalizedDelegate localesOf(FMLCompilationUnit unit) {
 		if (unit == null || unit.getServiceManager() == null || unit.getServiceManager().getTechnologyAdapterService() == null) {
 			return null;
 		}

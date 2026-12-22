@@ -2469,6 +2469,17 @@ be reused by the server.
   `declare <ModelSlot>` and `declare <Role>` (`Type name with ALIAS::Class(required = …);`), for what the `use` declarations offer, before the type
   names. They replace those of the integrated editor, whose three classes are removed; the icons of the adapters and the HTML reference documentation
   that they showed are not kept (the documentation is the code).
+- Response time (measured 2026-12-22, engine alone, JDK 17, Apple silicon, synthetic models with the FML-RT adapter and nine cases: statement, member,
+  expression, type, `select … where`, call, Java class, prefix, `ALIAS::`): on 1 849 and on 9 209 lines, the median of 31 calls is 0.4 to 4.6 ms; the
+  first call of a case is at most 23 ms on a cold engine, except the first Java class, 52 ms (it builds the index of the JDK). Loading the
+  contributors takes 7 ms. The completion itself needs no optimization. What may be felt is elsewhere: the parse of the unit (0.3 s for 1 200 lines,
+  0.9 s for 2 300, 2.9 s for 4 600, 10.6 s for 9 200: it grows faster than the text), which the language server runs in its model thread, so a
+  completion asked during an analysis waits for it (`CORE-D-113`). Not measured: the path through the protocol, the editor, real models.
+- Localization (2026-12-22): the only sentences that the proposals show are the descriptions of the templates and of `declare …`. Their keys are all in
+  the dictionary of the FML technology adapter, in English, French and Dutch (`TestLocalizedTexts`); the two `declare_…` keys were moved there from
+  FML-RT, since they were asked of the adapter of the model slot, which does not have them. The rest is code (signatures, types, annotation forms,
+  placeholders such as `condition`), and the documentation that comes from the model or from the `@FML` and `@FMLAttribute` descriptions of the
+  adapters, which are in English.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
@@ -2479,7 +2490,7 @@ be reused by the server.
   trigger (no contributor yet). Fixed afterwards: the scope after an unfinished line earlier in the file (the lookup by names, above). Also open: a local declared after the caret is visible (the binding
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
-- Not done: localization of the texts of the proposals (the templates reuse the FML dictionary), the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
+- Not done: the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
 
 **Related.** `UI-F-5` (completion of the integrated editor; this entry replaces its architecture question); `CORE-F-20` (lambdas) and
 `CORE-F-21` (anonymous element of `where`), which add sites to complete; `CORE-F-35` (the workspace and `FMLDocumentQuery` the server adapter

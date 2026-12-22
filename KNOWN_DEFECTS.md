@@ -438,6 +438,30 @@ OPENFLEXO_KNOWN_DEFECTS=1 ./gradlew :fml-cli-test:cleanTest :fml-cli-test:test -
 
 **Workaround.** Open the unit that imports the cycle (`CrossImports`), or any unit of the cycle other than DerivedA.
 
+### CORE-D-113 — The time to parse a compilation unit grows faster than its size  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#177](https://github.com/openflexo-team/openflexo-core/issues/177)
+
+**Symptom.** The time to parse a compilation unit grows faster than its text. The FML language server parses in its model thread, so what is
+asked during an analysis (a completion, `CORE-F-42`) waits for it.
+
+**Verified (2026-12-22, `FMLCompilationUnitParser.parse(source, factory, resolver, true)`, warm JVM, JDK 17, Apple silicon).** Synthetic models made
+of concepts that each have 9 properties and 5 behaviours of a few statements:
+
+| Concepts | Lines | Parse |
+|---|---|---|
+| 25 | 1 159 | 0.3 s |
+| 50 | 2 309 | 0.9 s |
+| 100 | 4 609 | 2.9 s |
+| 200 | 9 209 | 10.6 s |
+
+Twice the lines cost 3.3 to 3.7 times the time. The largest FML files of the repositories have about 1 500 lines.
+
+**How to reproduce.** In a test with the service manager, build the source of a model with `n` concepts as above, parse it with the factory of any
+loaded compilation unit, and time the call for `n` = 25, 50, 100, 200.
+
+**Cause.** Not looked for. Which phase (lexer, parser, node building, semantic analysis, type resolution) takes the time is to be measured first.
+
 ## Inheritance
 
 ### CORE-D-17 — `super.<behaviour>()` gives null when the concept extends several concepts  ·  `TODO`

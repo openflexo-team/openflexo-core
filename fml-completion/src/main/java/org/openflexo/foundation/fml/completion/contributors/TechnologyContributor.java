@@ -26,8 +26,8 @@ import org.openflexo.foundation.fml.completion.Segment;
 import org.openflexo.foundation.fml.completion.Site;
 import org.openflexo.foundation.fml.rt.FMLRTModelSlot;
 import org.openflexo.foundation.technologyadapter.ModelSlot;
-import org.openflexo.foundation.technologyadapter.TechnologyAdapter;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
+import org.openflexo.localization.LocalizedDelegate;
 
 /**
  * What the technology adapters declared with {@code use} bring (spec 6.5, 7.8, 10.10): after {@code ALIAS::} or {@code with}, the roles, the
@@ -156,11 +156,12 @@ public class TechnologyContributor implements CompletionContributor {
 		}
 		template.add(new Segment.Text(");"));
 		template.add(Segment.CURSOR);
-		TechnologyAdapter<?> adapter = service.getTechnologyAdapterForModelSlot((Class) slot);
+		// The texts of the completion are in the dictionary of FML, whatever the adapter that brings the role
+		LocalizedDelegate locales = TemplateContributor.localesOf(unit);
 		Insertion insertion = new Insertion(context.replaceRange(), template);
 		String code = insertion.plainText();
 		sink.add(FMLCompletion.of("declare " + type.getSimpleName(), Kind.SNIPPET, insertion)
-				.withDetail(adapter != null ? adapter.getLocales().localizedForKeyWithParams(descriptionKey, type) : null)
+				.withDetail(locales != null ? locales.localizedForKeyWithParams(descriptionKey, type) : null)
 				.withDocumentation(() -> code).withRelevance(DECLARATION));
 	}
 
