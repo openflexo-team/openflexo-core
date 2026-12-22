@@ -871,6 +871,32 @@ openflexo-server (19fffcb) and the callers of 12 other repositories; checked in 
 - the description typed in the FME PowerPoint free model wizard, formerly stored as the title, is no longer kept;
 - the FME sample-data wizards keep their own label for the name of the instance.
 
+### CORE-F-43 — Replace the dialogs generated from the widget annotations of behaviour arguments  ·  `TODO`
+
+**GitHub:** [openflexo-team/openflexo-core#176](https://github.com/openflexo-team/openflexo-core/issues/176)
+
+**Problem.** The annotations that choose the widgets of the arguments of a behaviour (`@UI(@TextField(value = "title", label = "book_title"))`,
+`FlexoBehaviourArgument.WidgetType`) are deprecated (decided with the user, 2026-12-22), but the platform still runs on them:
+`ParametersRetriever` of `flexo-ui` builds the dialog that asks for the arguments from them (`TechnologyAdapterController.makeWidget`), in the
+wizards that run a behaviour, create a concept instance or create a model instance (`FIBParametersRetrieverWidget`), and in the initializers of
+the navigation and synchronization schemes. The spec still presents them as current (§11.5). The completion of FML no longer proposes them
+(`CORE-F-42`).
+
+**Verified (reading the code, 2026-12-22).** `FlexoBehaviourArgument.getWidgetType` compares the annotation name with the case taken into
+account: the model reads `Checkbox`, while FML files of the repositories write `@CheckBox` (`DiagramSpecification.fml` of the integration
+tests, `UIAnnotations.fml`), so their widget is very likely ignored (not reproduced on screen). `CHECKBOX_LIST` reads `Checkboxist`.
+
+**Goal (not decided).** A way to define the dialog of a behaviour that replaces the generated one, or the generated dialog without widget
+annotations (a widget chosen from the type of the argument only), then the removal of `WidgetType`, of the annotations and of their readers.
+
+**Open questions.** What replaces the generated dialog (a `.fib` of the container, named by convention or by an annotation on the behaviour,
+as for concepts); what becomes of the labels (`label = "key"`, localized dictionary); what happens to the existing FML that uses the annotations
+(migration, or ignored); the parameters of technology adapter types that rely on a specialised `makeWidget`.
+
+**Related.** `CORE-F-42` (completion); `CORE-F-4` (components of the container); the spec, chapter 11.
+
+**Acceptance criteria.** To be written once the replacement is chosen with the user. The spec no longer presents the annotations as current.
+
 ## Technical debt
 
 ### CORE-F-8 — Remove the XML serialization of VirtualModels and the deprecated FML API  ·  `DONE`
