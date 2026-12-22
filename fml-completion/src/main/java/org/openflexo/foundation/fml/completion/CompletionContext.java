@@ -116,6 +116,16 @@ public final class CompletionContext {
 		disconnected = UnitReader.withBindingModel(disconnected, candidateModel);
 	}
 
+	/** @return what the caret writes about a technology adapter ({@code ALIAS::|}), or null */
+	public LexicalContext.TechnologyRef technology() {
+		return lexical.technology;
+	}
+
+	/** @return true in the members of a model or of a concept, false in the body of a behaviour */
+	public boolean isAmongDeclarations() {
+		return !lexical.braces.isEmpty() && lexical.braces.get(lexical.braces.size() - 1) == LexicalContext.BraceKind.DECLARATIONS;
+	}
+
 	/** @return the {@code select} or {@code match} the caret is in, or null */
 	public LexicalContext.Clause clause() {
 		return lexical.clause;

@@ -9,6 +9,7 @@ import java.util.Set;
 import org.openflexo.foundation.fml.FMLKeywords;
 import org.openflexo.foundation.fml.completion.LexicalContext.BraceKind;
 import org.openflexo.foundation.fml.completion.LexicalContext.CallSite;
+import org.openflexo.foundation.fml.completion.LexicalContext.TechnologyRef;
 import org.openflexo.foundation.fml.completion.LexicalContext.Scope;
 
 /**
@@ -210,7 +211,7 @@ final class LexicalScanner {
 		String lastEnded = stack.isEmpty() ? lastEndedTop : stack.peek().lastEndedKeyword;
 		stack.descendingIterator().forEachRemaining(f -> scopes.add(f.scope));
 		return new LexicalContext(prefix, new TextRange(wordStart, wordEnd), qualifier, qualifierStart, afterAt,
-				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, callOf(statement, openParens), ClauseReader.read(statement, openParens), square,
+				wordStart > 0 && text.charAt(wordStart - 1) == '.', nonCode, scopes, statement, paren, callOf(statement, openParens), ClauseReader.read(statement, openParens), technologyOf(statement, openParens), square,
 				lastEnded, topLevel);
 	}
 
@@ -243,6 +244,42 @@ final class LexicalScanner {
 			sb.append(token);
 		}
 		return sb.toString();
+	}
+
+	/** {@code ALIAS::}, {@code with }, or the arguments of {@code ALIAS::Kind(} and of {@code with Kind(} */
+	private static TechnologyRef technologyOf(List<String> statement, Deque<int[]> openParens) {
+		String last = statement.isEmpty() ? null : statement.get(statement.size() - 1);
+		if (!openParens.isEmpty()) {
+			int open = openParens.peek()[0];
+			if (("(".equals(last) || ",".equals(last)) && open >= 2 && isName(statement.get(open - 1))) {
+				String keyword = statement.get(open - 1);
+				if ("::".equals(statement.get(open - 2)) && open >= 3) {
+					return new TechnologyRef(statement.get(open - 3), keyword, givenNames(statement, open));
+				}
+				if ("with".equals(statement.get(open - 2))) {
+					return new TechnologyRef(null, keyword, givenNames(statement, open));
+				}
+			}
+			return null;
+		}
+		if ("::".equals(last) && statement.size() >= 2) {
+			return new TechnologyRef(statement.get(statement.size() - 2), null, List.of());
+		}
+		if ("with".equals(last)) {
+			return new TechnologyRef(null, null, List.of());
+		}
+		return null;
+	}
+
+	/** The names of the arguments already given: the word before each {@code =} after the parenthesis at {@code open} */
+	private static List<String> givenNames(List<String> statement, int open) {
+		List<String> names = new ArrayList<>();
+		for (int i = open + 1; i + 1 < statement.size(); i++) {
+			if ("=".equals(statement.get(i + 1)) && isName(statement.get(i))) {
+				names.add(statement.get(i));
+			}
+		}
+		return names;
 	}
 
 	private static boolean isOperator(String token) {

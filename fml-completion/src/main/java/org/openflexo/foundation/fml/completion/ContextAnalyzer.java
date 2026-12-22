@@ -30,6 +30,12 @@ final class ContextAnalyzer {
 		}
 		List<String> st = lx.statement;
 		String keyword = LexicalScanner.keywordOf(st);
+		if (lx.qualifier == null && lx.technology != null && !lx.braces.isEmpty()) {
+			if (lx.technology.keyword() != null) {
+				return Site.NAMED_ARGUMENT;
+			}
+			return Site.TECHNOLOGY_OBJECT;
+		}
 		if (lx.braces.isEmpty()) {
 			return topLevelSite(lx, st, keyword);
 		}

@@ -80,6 +80,19 @@ public final class LexicalContext {
 		}
 	}
 
+	/**
+	 * What the caret is writing about a technology adapter: {@code ALIAS::|}, {@code with |} or the arguments of {@code ALIAS::Kind(|}
+	 *
+	 * @param alias
+	 *            the alias of the {@code use} declaration, or null when none is written ({@code with ConceptInstance(|})
+	 * @param keyword
+	 *            the name of the role, of the action or of the behaviour whose arguments the caret is in, or null when it is being written
+	 * @param given
+	 *            the names of the arguments already written
+	 */
+	public record TechnologyRef(String alias, String keyword, List<String> given) {
+	}
+
 	final String prefix;
 	final TextRange replaceRange;
 	final String qualifier;
@@ -93,12 +106,13 @@ public final class LexicalContext {
 	final int parenDepth;
 	final CallSite call;
 	final Clause clause;
+	final TechnologyRef technology;
 	final int squareDepth;
 	final String lastEndedStatementKeyword;
 	final List<String> topLevelKeywords;
 
 	LexicalContext(String prefix, TextRange replaceRange, String qualifier, int qualifierStart, boolean afterAt, boolean afterDot, boolean nonCode, List<Scope> scopes,
-			List<String> statement, int parenDepth, CallSite call, Clause clause, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
+			List<String> statement, int parenDepth, CallSite call, Clause clause, TechnologyRef technology, int squareDepth, String lastEndedStatementKeyword, List<String> topLevelKeywords) {
 		this.prefix = prefix;
 		this.replaceRange = replaceRange;
 		this.qualifier = qualifier;
@@ -112,6 +126,7 @@ public final class LexicalContext {
 		this.parenDepth = parenDepth;
 		this.call = call;
 		this.clause = clause;
+		this.technology = technology;
 		this.squareDepth = squareDepth;
 		this.lastEndedStatementKeyword = lastEndedStatementKeyword;
 		this.topLevelKeywords = List.copyOf(topLevelKeywords);

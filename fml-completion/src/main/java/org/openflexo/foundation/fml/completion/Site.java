@@ -31,6 +31,10 @@ public enum Site {
 	CLAUSE,
 	/** At the start of an argument of the {@code where} of a {@code match}: a property of the concept, which the argument gives a value to */
 	MATCH_CRITERION,
+	/** After {@code ALIAS::} or {@code with}: the name of a role, of an edition action, of a fetch request or of a behaviour of an adapter */
+	TECHNOLOGY_OBJECT,
+	/** At the start of an argument of a role, an action or a behaviour of an adapter: the name of one of its parameters */
+	NAMED_ARGUMENT,
 	/** Nothing is known to be valid here (a comment, a string, a place that is not analysed yet): no proposal */
 	NONE
 }

@@ -1,5 +1,6 @@
 package org.openflexo.foundation.fml.completion.contributors;
 
+import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -11,6 +12,9 @@ import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.FlexoConcept;
 import org.openflexo.foundation.fml.JavaImportDeclaration;
 import org.openflexo.foundation.fml.TypeDeclaration;
+import org.openflexo.foundation.fml.UseModelSlotDeclaration;
+import org.openflexo.foundation.fml.FlexoRole;
+import org.openflexo.foundation.technologyadapter.ModelSlot;
 import org.openflexo.foundation.fml.VirtualModel;
 import org.openflexo.foundation.fml.completion.CompletionContext;
 import org.openflexo.foundation.fml.completion.CompletionContributor;
@@ -78,12 +82,41 @@ public class TypeContributor implements CompletionContributor {
 					typedef.getReferencedType() != null ? TypeUtils.simpleRepresentation(typedef.getReferencedType()) : null, Kind.TYPE,
 					DECLARED_ALIAS);
 		}
+		technologyTypes(context, sink, unit);
 		for (ElementImportDeclaration named : unit.getElementImports()) {
 			if (!named.isAnonymous()) {
 				add(context, sink, named.getAbbrev(),
 						named.getDeclaredType() != null ? TypeUtils.simpleRepresentation(named.getDeclaredType()) : null, Kind.TYPE,
 						DECLARED_ALIAS);
 			}
+		}
+	}
+
+	/**
+	 * The types that the model slots declared with {@code use} bring (spec 4.8): the type of the slot itself and those of its roles, under their
+	 * simple names, as {@code lookupClassInUseDeclarations} resolves them
+	 */
+	private static void technologyTypes(CompletionContext context, CompletionSink sink, FMLCompilationUnit unit) {
+		for (UseModelSlotDeclaration use : unit.getAccessibleUseDeclarations()) {
+			Class<? extends ModelSlot<?, ?>> slot = use.getModelSlotClass();
+			if (slot == null) {
+				continue;
+			}
+			addType(context, sink, TypeUtils.getTypeArgument(slot, ModelSlot.class, 0));
+			if (unit.getServiceManager() != null && unit.getServiceManager().getTechnologyAdapterService() != null) {
+				List<?> roles = (List<?>) (List) unit.getServiceManager().getTechnologyAdapterService().getAvailableFlexoRoleTypes((Class) slot);
+				for (Object role : roles) {
+					addType(context, sink, TypeUtils.getTypeArgument((Class<?>) role, FlexoRole.class, 0));
+				}
+			}
+		}
+	}
+
+	private static void addType(CompletionContext context, CompletionSink sink, Type type) {
+		Class<?> raw = type != null ? TypeUtils.getRawType(type) : null;
+		// "Object" says nothing of the adapter (a role of any Java type)
+		if (raw != null && raw != Object.class) {
+			add(context, sink, raw.getSimpleName(), raw.getName(), Kind.TYPE, DECLARED_ALIAS - 1);
 		}
 	}
 

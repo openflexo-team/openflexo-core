@@ -2451,6 +2451,13 @@ be reused by the server.
   concept matched (`member = `), and no `selected`; after `=`, an ordinary expression. The keywords of the clauses are proposed where the grammar
   expects them (`from`, `with`, `in`, `where`, `unmatched`). Not done: the types of the technology adapters (`select Row(sheet = s)`), the
   parameters of `with Kind(…)`, the behaviours of `end match … unmatched:`.
+- Slice 11, the technology adapters declared with `use` (`TechnologyContributor`): after `ALIAS::` the roles (in the members of a concept), the edition
+  actions (in a body), the fetch requests (in a `select`) or the behaviours (`… name() with`) of the adapter; after `with` with no alias, the roles and the
+  aliases; where a statement begins, the aliases (`ALIAS::`); in the parentheses of one of them, the names of its parameters (`name = `, those already
+  given left out, from the `@FMLAttribute`s). The types that the model slots and their roles bring are part of the type names. Tried with the FML-RT
+  adapter only (the other adapters are not on the classpath of the tests); the behaviours of an adapter are not tried. The editor keeps its own
+  completion of the model slot and role declarations (`UI-F-5`), which is now partly a duplicate. Not done: the values of the parameters, the
+  technology-specific types written with parameters (`Row(sheet = s)`).
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class
@@ -2461,9 +2468,8 @@ be reused by the server.
   trigger (no contributor yet). Fixed afterwards: the scope after an unfinished line earlier in the file (the lookup by names, above). Also open: a local declared after the caret is visible (the binding
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
-- Not done: the other contributors that read the unit (the types of the technology
-  adapters declared with `use`, a Java type the unit does not import, with its import added), the `Site`s they need, the integrated editor adapter (`UI-F-5`), snippets, automatic import,
-  localization of the texts of the proposals, the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
+- Not done: the other contributors that read the unit (a Java type the unit does not import, with its import added), automatic import,
+  localization of the texts of the proposals (the templates reuse the FML dictionary), the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
 
 **Related.** `UI-F-5` (completion of the integrated editor; this entry replaces its architecture question); `CORE-F-20` (lambdas) and
 `CORE-F-21` (anonymous element of `where`), which add sites to complete; `CORE-F-35` (the workspace and `FMLDocumentQuery` the server adapter

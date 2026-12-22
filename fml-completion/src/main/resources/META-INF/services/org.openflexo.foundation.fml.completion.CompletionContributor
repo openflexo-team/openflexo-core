@@ -5,3 +5,4 @@ org.openflexo.foundation.fml.completion.contributors.TypeContributor
 org.openflexo.foundation.fml.completion.contributors.TemplateContributor
 org.openflexo.foundation.fml.completion.contributors.AnnotationContributor
 org.openflexo.foundation.fml.completion.contributors.MatchCriterionContributor
+org.openflexo.foundation.fml.completion.contributors.TechnologyContributor
