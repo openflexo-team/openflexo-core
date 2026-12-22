@@ -2484,6 +2484,10 @@ be reused by the server.
   the header (before any import or typedef), or the class after `use`; the alias is the identifier of the adapter (the name of the slot when it has
   several), to change. It replaces the template of the integrated editor (`UseCompletion`, removed; its adapter icon and HTML documentation are not
   kept). It needs a unit of a last good parse: a file that never parsed has none. A qualified name being typed after `use` is not completed.
+- Slice 15, the imports of FML models (`ModelImportContributor`): the units known to the platform (the resource centers, the workspace of the language
+  server), by name. After `import`, the whole `["uri"];`, the address in detail; where a type or an expression is written, once two letters are typed
+  (the first a capital), the name of a model that the unit does not import, with its `import` added. Nothing is loaded, so the concepts of a model that
+  is not imported are not proposed, nor is the address completed inside `["…"]`, nor the named imports (`import VirtualModel Name from …`).
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

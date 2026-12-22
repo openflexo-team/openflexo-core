@@ -40,6 +40,20 @@ final class ImportPlace {
 
 	/** @return the edit that adds the import of a class */
 	TextEdit add(String qualified) {
+		return addImport(qualified);
+	}
+
+	/** @return the edit that adds the import of a model (spec 3.5.2) */
+	TextEdit addModel(String uri) {
+		return addImport("[\"" + uri + "\"]");
+	}
+
+	/** @return true when the text already designates the resource of that address */
+	boolean designates(String uri) {
+		return text.contains("[\"" + uri + "\"]") || text.contains("[\"" + uri + "\":");
+	}
+
+	private TextEdit addImport(String imported) {
 		Matcher matcher = DECLARATION.matcher(code);
 		int after = -1;
 		int rank = -1;
@@ -52,13 +66,13 @@ final class ImportPlace {
 			}
 		}
 		if (after >= 0) {
-			return new TextEdit(TextRange.empty(after), "\nimport " + qualified + ";");
+			return new TextEdit(TextRange.empty(after), "\nimport " + imported + ";");
 		}
 		int first = 0;
 		while (first < code.length() && Character.isWhitespace(code.charAt(first))) {
 			first++;
 		}
-		return new TextEdit(TextRange.empty(first), "import " + qualified + ";\n\n");
+		return new TextEdit(TextRange.empty(first), "import " + imported + ";\n\n");
 	}
 
 	private static String blank(String text) {
