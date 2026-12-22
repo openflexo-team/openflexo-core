@@ -2544,6 +2544,11 @@ be reused by the server.
   `match` and `end match`), `fire` and `throw`. Their descriptions are in the FML dictionary. `TestTemplates.everyTemplateParses` parses each template
   with its default values. Left of the probe of slice 16: what follows `listen` and a signature, the arguments of a creation scheme, the expected type
   outside the arguments of a call, the non-public Java members, and the completions of the integrated editor only.
+- Slice 18: after `listen`, the events, then `from`, then an expression; after the parameters of a behaviour, `throws` and `with`; in the parentheses
+  of `new Item(`, `new Item::scheme(`, the creation schemes (signature help, names that fit a parameter first); the names of the expected type come
+  first after `=` (assignment, initial value of a declaration), after `return` and in `for (Type v : `. The expected type is known for a path, and for
+  a declared type or a return type that is primitive, `String` or a concept: not a generic or a Java class. Members after a dot are not reordered. Left
+  of the probe: the non-public Java members, and the completions of the integrated editor only.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

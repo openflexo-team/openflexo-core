@@ -40,7 +40,7 @@ public class KeywordContributor implements CompletionContributor {
 	@Override
 	public Set<Site> sites() {
 		return Set.of(Site.UNIT_TOP_LEVEL, Site.IMPORT, Site.USE_DECLARATION, Site.DECLARATION_BODY, Site.INHERITANCE_CLAUSE,
-				Site.STATEMENT, Site.EXPRESSION, Site.REFERENCE_TYPE, Site.CLAUSE);
+				Site.STATEMENT, Site.EXPRESSION, Site.REFERENCE_TYPE, Site.CLAUSE, Site.SIGNATURE_CLAUSE);
 	}
 
 	@Override
@@ -74,6 +74,18 @@ public class KeywordContributor implements CompletionContributor {
 				break;
 			case EXPRESSION:
 				expression(context, out);
+				break;
+			case SIGNATURE_CLAUSE:
+				if (context.statementTokens().contains("listen")) {
+					out.add("from");
+				}
+				else {
+					out.add("throws");
+					// A creation or deletion scheme is not brought by a technology adapter
+					if (!context.statementTokens().contains("create") && !context.statementTokens().contains("delete")) {
+						out.add("with");
+					}
+				}
 				break;
 			case CLAUSE:
 				clause(context, out);

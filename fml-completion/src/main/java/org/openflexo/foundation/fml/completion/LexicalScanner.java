@@ -224,6 +224,13 @@ final class LexicalScanner {
 		if (open < 1 || open > statement.size() - 1 || !isName(statement.get(open - 1)) || FMLKeywords.isKeyword(statement.get(open - 1))) {
 			return null;
 		}
+		int argument = openParens.peek()[1];
+		if (open >= 2 && "new".equals(statement.get(open - 2))) {
+			return new CallSite(statement.get(open - 1), null, argument, true, null);
+		}
+		if (isNamedCreation(statement, open)) {
+			return new CallSite(statement.get(open - 3), null, argument, true, statement.get(open - 1));
+		}
 		String qualifier = null;
 		if (open >= 3 && ".".equals(statement.get(open - 2))) {
 			String before = glue(statement.subList(0, open - 2));
@@ -231,7 +238,12 @@ final class LexicalScanner {
 			qualifier = path.substring(startOfQualifier(path, path.length() - 1), path.length() - 1);
 			qualifier = qualifier.isEmpty() ? null : qualifier;
 		}
-		return new CallSite(statement.get(open - 1), qualifier, openParens.peek()[1]);
+		return new CallSite(statement.get(open - 1), qualifier, argument);
+	}
+
+	/** {@code new Name::scheme(}, with the parenthesis at {@code open} */
+	private static boolean isNamedCreation(List<String> statement, int open) {
+		return open >= 4 && "::".equals(statement.get(open - 2)) && "new".equals(statement.get(open - 4));
 	}
 
 	/** The tokens written back with no space, except between two words, which would run together ({@code return item} is not {@code returnitem}) */
@@ -253,7 +265,7 @@ final class LexicalScanner {
 			int open = openParens.peek()[0];
 			if (("(".equals(last) || ",".equals(last)) && open >= 2 && isName(statement.get(open - 1))) {
 				String keyword = statement.get(open - 1);
-				if ("::".equals(statement.get(open - 2)) && open >= 3) {
+				if ("::".equals(statement.get(open - 2)) && open >= 3 && !isNamedCreation(statement, open)) {
 					return new TechnologyRef(statement.get(open - 3), keyword, givenNames(statement, open));
 				}
 				if ("with".equals(statement.get(open - 2))) {

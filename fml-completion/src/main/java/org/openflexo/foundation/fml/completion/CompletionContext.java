@@ -1,11 +1,14 @@
 package org.openflexo.foundation.fml.completion;
 
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.Map;
 
 import org.openflexo.connie.Bindable;
 import org.openflexo.connie.BindingModel;
 import org.openflexo.connie.BindingVariable;
+import org.openflexo.connie.type.TypeUtils;
 import org.openflexo.foundation.fml.FlexoConcept;
 import org.openflexo.foundation.fml.editionaction.FetchRequestCondition;
 
@@ -31,6 +34,10 @@ public final class CompletionContext {
 	private BindingModel candidateModel;
 	private List<CallCandidate> callCandidates;
 	private boolean callCandidatesRead;
+	private Type valueType;
+	private boolean valueTypeRead;
+	private static final Map<String, Type> PRIMITIVES = Map.of("boolean", Boolean.TYPE, "char", Character.TYPE, "byte", Byte.TYPE, "short",
+			Short.TYPE, "int", Integer.TYPE, "long", Long.TYPE, "float", Float.TYPE, "double", Double.TYPE, "String", String.class);
 
 	CompletionContext(CompletionRequest request, Site site, LexicalContext lexical) {
 		this.request = request;
@@ -137,6 +144,9 @@ public final class CompletionContext {
 		}
 		String last = t.get(t.size() - 1);
 		String before = t.size() > 1 ? t.get(t.size() - 2) : null;
+		if ("listen".equals(last)) {
+			return TypeExpectation.EVENT;
+		}
 		if ("new".equals(last)) {
 			return "fire".equals(before) ? TypeExpectation.EVENT : "throw".equals(before) ? TypeExpectation.EXCEPTION : TypeExpectation.ANY;
 		}
@@ -196,7 +206,7 @@ public final class CompletionContext {
 	/** @return what that call may be calling (the overloads), empty when unknown. Computed on first use. */
 	public List<CallCandidate> callCandidates() {
 		if (!callCandidatesRead) {
-			callCandidates = UnitReader.candidatesOf(lexical.call, disconnectedBindable());
+			callCandidates = UnitReader.candidatesOf(lexical.call, disconnectedBindable(), unit());
 			callCandidatesRead = true;
 		}
 		return callCandidates;
@@ -219,6 +229,82 @@ public final class CompletionContext {
 	/** @return true when the caret is before or after the braces of every declaration: the place of the annotations of the model */
 	public boolean isAtTopLevel() {
 		return lexical.braces.isEmpty();
+	}
+
+	/**
+	 * @return true when a name of that type is what is expected where the caret is: the argument of a call, the right side of an assignment or of
+	 *         an initial value, the value of a {@code return}, the collection of a {@code for}
+	 */
+	public boolean isExpected(Type type) {
+		if (type == null) {
+			return false;
+		}
+		if (lexical.call != null) {
+			return expectedArgumentTypes().stream().anyMatch(expected -> TypeUtils.isTypeAssignableFrom(expected, type));
+		}
+		List<String> t = lexical.statement;
+		if (t.size() >= 4 && "for".equals(t.get(0)) && ":".equals(t.get(t.size() - 1))) {
+			Type element = typeNamed(t.get(2));
+			if (element == null || !(type instanceof ParameterizedType collection) || collection.getActualTypeArguments().length != 1) {
+				return false;
+			}
+			Class<?> base = TypeUtils.getBaseClass(type);
+			return base != null && Iterable.class.isAssignableFrom(base)
+					&& TypeUtils.isTypeAssignableFrom(element, collection.getActualTypeArguments()[0]);
+		}
+		Type expected = valueType();
+		return expected != null && expected != Object.class && TypeUtils.isTypeAssignableFrom(expected, type);
+	}
+
+	/** The type of the value being written after {@code =} or {@code return}; computed on first use */
+	private Type valueType() {
+		if (!valueTypeRead) {
+			valueTypeRead = true;
+			List<String> t = lexical.statement;
+			if (!t.isEmpty() && "return".equals(t.get(t.size() - 1))) {
+				valueType = typeNamed(returnTypeName());
+			}
+			else if (t.size() >= 2 && "=".equals(t.get(t.size() - 1))) {
+				List<String> left = t.subList(0, t.size() - 1);
+				int size = left.size();
+				if (size >= 2 && isName(left.get(size - 1)) && isName(left.get(size - 2))) {
+					// "Type name =": a declaration says the type
+					valueType = typeNamed(left.get(size - 2));
+				}
+				else {
+					valueType = UnitReader.typeOf(String.join("", left), disconnectedBindable());
+				}
+			}
+		}
+		return valueType;
+	}
+
+	private static boolean isName(String token) {
+		return !token.isEmpty() && Character.isJavaIdentifierStart(token.charAt(0));
+	}
+
+	/** @return the return type written in the header of the behaviour whose body holds the caret, or null */
+	private String returnTypeName() {
+		List<LexicalContext.Scope> scopes = lexical.scopes;
+		for (int i = 1; i < scopes.size(); i++) {
+			if (scopes.get(i - 1).kind() == LexicalContext.BraceKind.DECLARATIONS && scopes.get(i).kind() == LexicalContext.BraceKind.BLOCK) {
+				return scopes.get(i).introducer();
+			}
+		}
+		return null;
+	}
+
+	/** The primitive types, {@code String} and the concepts: what a name alone designates */
+	private Type typeNamed(String name) {
+		if (name == null) {
+			return null;
+		}
+		Type primitive = PRIMITIVES.get(name);
+		if (primitive != null) {
+			return primitive;
+		}
+		FlexoConcept concept = unit() != null ? unit().lookupFlexoConceptWithName(name) : null;
+		return concept != null ? concept.getInstanceType() : null;
 	}
 
 	/** @return the tokens of the current statement before the word, without its annotations ({@code public}, {@code abstract}, {@code concept}...) */

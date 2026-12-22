@@ -133,6 +133,23 @@ final class ContextAnalyzer {
 				return Site.TYPE;
 			}
 		}
+		// listen Event from expression (spec 7.7)
+		if (!lx.braces.isEmpty() && "listen".equals(keyword)) {
+			if (lx.qualifier == null && st.size() == 1) {
+				return Site.REFERENCE_TYPE;
+			}
+			if (lx.qualifier == null && st.size() == 2) {
+				return Site.SIGNATURE_CLAUSE;
+			}
+			if (st.contains("from")) {
+				return lx.qualifier != null ? Site.BINDING_MEMBER : Site.EXPRESSION;
+			}
+		}
+		// After the parameters of a behaviour
+		if (lx.qualifier == null && !lx.braces.isEmpty() && lx.parenDepth == 0 && ")".equals(last) && !st.contains("with")
+				&& !st.contains("throws") && !st.contains("=") && !"assert".equals(keyword)) {
+			return Site.SIGNATURE_CLAUSE;
+		}
 		// The initial value of a property, the default value of an argument
 		if (!lx.braces.isEmpty() && st.contains("=")) {
 			return lx.qualifier != null ? Site.BINDING_MEMBER : Site.EXPRESSION;

@@ -45,8 +45,15 @@ public final class LexicalContext {
 	 *            the expression it is called on ({@code first}), or null for a bare call
 	 * @param argumentIndex
 	 *            the argument the caret is in, from 0
+	 * @param creation
+	 *            {@code new Name(}: the name is a concept, and what is called is one of its creation schemes
+	 * @param scheme
+	 *            the name of the creation scheme of {@code new Name::scheme(}, or null
 	 */
-	public record CallSite(String name, String qualifier, int argumentIndex) {
+	public record CallSite(String name, String qualifier, int argumentIndex, boolean creation, String scheme) {
+		public CallSite(String name, String qualifier, int argumentIndex) {
+			this(name, qualifier, argumentIndex, false, null);
+		}
 	}
 
 	/**

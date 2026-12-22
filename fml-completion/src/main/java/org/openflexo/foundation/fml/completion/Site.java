@@ -39,6 +39,8 @@ public enum Site {
 	PROPERTY_BLOCK,
 	/** After a name or a value in an expression: an operator is expected, so nothing is proposed (the help on a call stays) */
 	AFTER_OPERAND,
+	/** After a part of a header of a behaviour: {@code from} of a listener, {@code throws} and {@code with} after the parameters */
+	SIGNATURE_CLAUSE,
 	/** Nothing is known to be valid here (a comment, a string, a place that is not analysed yet): no proposal */
 	NONE
 }

@@ -20,6 +20,7 @@ import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.FlexoConcept;
 import org.openflexo.foundation.fml.VirtualModel;
 import org.openflexo.foundation.fml.FlexoBehaviour;
+import org.openflexo.foundation.fml.FlexoBehaviourArgument;
 import org.openflexo.foundation.fml.binding.FlexoBehaviourPathElement;
 import org.openflexo.foundation.fml.completion.LexicalContext.BraceKind;
 import org.openflexo.foundation.fml.completion.LexicalContext.CallSite;
@@ -169,13 +170,37 @@ final class UnitReader {
 		}
 	}
 
+	/** @return the creation schemes of the concept of {@code new Name(}, or those of that name of {@code new Name::scheme(} */
+	private static List<CallCandidate> creationSchemesOf(CallSite call, FMLCompilationUnit unit) {
+		List<CallCandidate> candidates = new ArrayList<>();
+		FlexoConcept concept = unit != null ? unit.lookupFlexoConceptWithName(call.name()) : null;
+		if (concept == null) {
+			return candidates;
+		}
+		for (CreationScheme scheme : concept.getCreationSchemes()) {
+			if (call.scheme() != null && !call.scheme().equals(scheme.getName())) {
+				continue;
+			}
+			List<CallCandidate.Parameter> parameters = new ArrayList<>();
+			for (FlexoBehaviourArgument argument : scheme.getParameters()) {
+				parameters.add(new CallCandidate.Parameter(argument.getName(), argument.getType()));
+			}
+			String name = call.scheme() != null ? call.name() + "::" + call.scheme() : call.name();
+			candidates.add(new CallCandidate(name, parameters, null, scheme::getDescription));
+		}
+		return candidates;
+	}
+
 	/**
 	 * @return what a call may be calling: the behaviours and the methods of that name that the binding factory finds accessible on the type of
 	 *         the receiver; empty for a bare call (a behaviour of the same instance is called on {@code this}), or when the receiver does not
 	 *         resolve
 	 */
-	static List<CallCandidate> candidatesOf(CallSite call, Bindable context) {
+	static List<CallCandidate> candidatesOf(CallSite call, Bindable context, FMLCompilationUnit unit) {
 		List<CallCandidate> candidates = new ArrayList<>();
+		if (call != null && call.creation()) {
+			return creationSchemesOf(call, unit);
+		}
 		if (call == null || call.qualifier() == null || context == null) {
 			return candidates;
 		}

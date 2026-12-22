@@ -58,8 +58,7 @@ public class RootBindingContributor implements CompletionContributor {
 		if (variables == null) {
 			return;
 		}
-		// In the arguments of a call: the names whose type fits the parameter come first
-		List<Type> expected = context.expectedArgumentTypes();
+		// The names whose type fits what is expected (a parameter, the left side of an assignment) come first
 		Set<String> seen = new HashSet<>();
 		int rank = 0;
 		for (BindingVariable variable : variables) {
@@ -76,8 +75,7 @@ public class RootBindingContributor implements CompletionContributor {
 			}
 			boolean deprecated = DEPRECATED_NAME.equals(name);
 			double relevance = Math.max(LAST, FIRST - rank++) - (deprecated ? 20 : 0);
-			if (!expected.isEmpty() && variable.getType() != null
-					&& expected.stream().anyMatch(type -> TypeUtils.isTypeAssignableFrom(type, variable.getType()))) {
+			if (context.isExpected(variable.getType())) {
 				relevance += FITS;
 			}
 			sink.add(FMLCompletion.of(name, Kind.VARIABLE, Insertion.text(context.replaceRange(), name))
