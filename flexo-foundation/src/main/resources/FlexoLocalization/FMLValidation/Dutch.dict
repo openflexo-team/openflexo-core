@@ -39,6 +39,8 @@ assignation_of_a_variable_to_itself=Een variabele wordt aan zichzelf toegewezen
 assignation_of_a_variable_to_itself_description=Een toewijzing waarvan beide kanten dezelfde naam hebben doet niets. Als een argument een eigenschap met die naam verbergt, wordt de eigenschap niet toegewezen: schrijf this.naam = naam
 assigned_type_must_be_resolved=Het toegewezen type moet kunnen worden opgelost
 assigned_type_must_be_resolved_description=Het toegewezen type kon niet worden opgelost\: controleer of het is gedeclareerd of ge\u00EFmporteerd
+assignment_notation_in_condition_is_deprecated=De notatie \= is verouderd in een voorwaarde
+assignment_notation_in_condition_is_deprecated_description=Een voorwaarde vergelijkt, ze wijst niets toe: de notatie is \=\=. \= wordt nog als \=\= gelezen, maar is verouderd
 behaviour_must_be_resolved=Het gedrag moet worden opgelost
 behaviour_must_be_resolved_description=Het soort gedrag moet bekend zijn: de technologie-adapter ervan moet beschikbaar zijn
 binding_'($binding.bindingName)'_is_not_valid\:\ ($binding)=De koppeling '($binding.bindingName)' is niet geldig\: ($binding)
@@ -48,7 +50,9 @@ binding_'($binding.bindingName)'_is_required_but_value_is_invalid\:\ ($binding)=
 binding_'($binding.bindingName)'_is_required_but_was_not_set=De koppeling '($binding.bindingName)' is verplicht maar is niet ingesteld
 cannot_resolve_action_($validable.editionActionName)=De actie ($validable.editionActionName) kan niet worden opgelost
 cannot_resolve_behaviour_($validable.behaviourKind)=Het soort gedrag ($validable.behaviourKind) kan niet worden opgelost: de technologie-adapter is niet beschikbaar, of het soort is onbekend
+cannot_resolve_behaviour_($validable.behaviourKind)_without_($validable.missingUseDeclaration)=Het soort gedrag ($validable.behaviourKind) kan niet worden opgelost: de eenheid heeft geen declaratie '($validable.missingUseDeclaration)'
 cannot_resolve_role_($validable.roleKind)=Het soort rol ($validable.roleKind) kan niet worden opgelost: de technologie-adapter is niet beschikbaar, of het soort is onbekend
+cannot_resolve_role_($validable.roleKind)_without_($validable.missingUseDeclaration)=Het soort rol ($validable.roleKind) kan niet worden opgelost: de eenheid heeft geen declaratie '($validable.missingUseDeclaration)'
 cannot_resolve_technology_adapter_($validable.tAId)=De technologie-adapter ($validable.tAId) kan niet worden opgelost
 cannot_resolve_type_($validable.type)=Het type ($validable.type) kan niet worden opgelost
 catch_clause_is_unreachable=De catch-clausule is onbereikbaar
@@ -128,6 +132,7 @@ property_($validable.propertyName)_required_in_($validable.object.implementedInt
 property_($validable.propertyName)_shadows_an_other_property=De eigenschap ($validable.propertyName) overschaduwt een andere eigenschap
 property_(object.propertyName)_shadows_an_other_property=De eigenschap (object.propertyName) overschaduwt een andere eigenschap
 property_(validable.propertyName)_shadows_an_other_property=De eigenschap (validable.propertyName) overschaduwt een andere eigenschap
+replace_\=_with_\=\==Vervang \= door \=\=
 revalidating=Opnieuw valideren
 role_must_be_resolved=De rol moet worden opgelost
 role_must_be_resolved_description=Het soort rol moet bekend zijn: de technologie-adapter ervan moet beschikbaar zijn
@@ -164,6 +169,7 @@ unhandled_exceptions_($exceptionNames)_must_be_caught_or_declared=Onbehandelde e
 unknown_property_($validable.propertyName)_for_($validable.object.implementedInterface.simpleName)=Onbekende eigenschap ($validable.propertyName) voor ($validable.object.implementedInterface.simpleName)
 unresolved_type_($typeAsString)=Niet-opgelost type\: ($typeAsString)
 unresolved_type_($validable.type)=Niet-opgelost type\: ($validable.type)
+use_\=\=_to_compare_in_a_condition=De notatie \= is verouderd in een voorwaarde: gebruik \=\= om te vergelijken
 use_the_name_of_the_argument_instead_of_parameters_dot_name=Gebruik de naam van het argument in plaats van parameters.naam
 validating=Bezig met valideren
 variable_($hidingNames)_hides_a_type_of_the_same_name=De variabele ($hidingNames) verbergt een type met dezelfde naam

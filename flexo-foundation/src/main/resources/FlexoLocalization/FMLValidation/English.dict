@@ -39,6 +39,8 @@ assignation_of_a_variable_to_itself=A variable is assigned to itself
 assignation_of_a_variable_to_itself_description=An assignation whose two sides are the same name does nothing. When an argument hides a property of that name, the property is not assigned: write this.name = name
 assigned_type_must_be_resolved=Assigned type must be resolved
 assigned_type_must_be_resolved_description=Assigned type must be resolved description
+assignment_notation_in_condition_is_deprecated=The notation = is deprecated in a condition
+assignment_notation_in_condition_is_deprecated_description=A condition compares, it assigns nothing: == is the notation. = is still read as ==, but deprecated
 behaviour_must_be_resolved=Behaviour must be resolved
 behaviour_must_be_resolved_description=The kind of a behaviour must be known: its technology adapter must be available
 binding_'($binding.bindingName)'_is_not_valid\:\ ($binding)=Binding '($binding.bindingName)' is not valid\: ($binding)
@@ -48,7 +50,9 @@ binding_'($binding.bindingName)'_is_required_but_value_is_invalid\:\ ($binding)=
 binding_'($binding.bindingName)'_is_required_but_was_not_set=Binding '($binding.bindingName)' is required but was not set
 cannot_resolve_action_($validable.editionActionName)=Cannot resolve action ($validable.editionActionName)
 cannot_resolve_behaviour_($validable.behaviourKind)=Cannot resolve behaviour kind ($validable.behaviourKind): its technology adapter is not available, or the kind is unknown
+cannot_resolve_behaviour_($validable.behaviourKind)_without_($validable.missingUseDeclaration)=Cannot resolve behaviour kind ($validable.behaviourKind): the unit has no '($validable.missingUseDeclaration)' declaration
 cannot_resolve_role_($validable.roleKind)=Cannot resolve role kind ($validable.roleKind): its technology adapter is not available, or the kind is unknown
+cannot_resolve_role_($validable.roleKind)_without_($validable.missingUseDeclaration)=Cannot resolve role kind ($validable.roleKind): the unit has no '($validable.missingUseDeclaration)' declaration
 cannot_resolve_technology_adapter_($validable.tAId)=Cannot resolve technology adapter ($validable.tAId)
 cannot_resolve_type_($validable.type)=Cannot resolve type ($validable.type)
 catch_clause_is_unreachable=Catch clause is unreachable
@@ -128,6 +132,7 @@ property_($validable.propertyName)_required_in_($validable.object.implementedInt
 property_($validable.propertyName)_shadows_an_other_property=Property ($validable.propertyName) shadows an other property
 property_(object.propertyName)_shadows_an_other_property=Property (object.propertyName) shadows an other property
 property_(validable.propertyName)_shadows_an_other_property=Property (validable.propertyName) shadows an other property
+replace_\=_with_\=\==Replace \= with \=\=
 revalidating=Revalidating
 role_must_be_resolved=Role must be resolved
 role_must_be_resolved_description=The kind of a role must be known: its technology adapter must be available
@@ -164,6 +169,7 @@ unhandled_exceptions_($exceptionNames)_must_be_caught_or_declared=Unhandled exce
 unknown_property_($validable.propertyName)_for_($validable.object.implementedInterface.simpleName)=Unknown property ($validable.propertyName) for ($validable.object.implementedInterface.simpleName)
 unresolved_type_($typeAsString)=Unresolved type ($typeAsString)
 unresolved_type_($validable.type)=Unresolved type ($validable.type)
+use_\=\=_to_compare_in_a_condition=The notation \= is deprecated in a condition: use \=\= to compare
 use_the_name_of_the_argument_instead_of_parameters_dot_name=Use the name of the argument instead of parameters.name
 validating=Validating
 variable_($hidingNames)_hides_a_type_of_the_same_name=The variable ($hidingNames) hides a type of the same name

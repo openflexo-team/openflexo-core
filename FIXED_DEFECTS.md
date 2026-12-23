@@ -109,6 +109,8 @@ Proven by `TestCoreD88` (fml-parser), `TestFMLErrorKinds.matchCriterionIsNotAPro
 
 ### CORE-D-112 — A criterion of a `match` whose value is `null` is ignored  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#178](https://github.com/openflexo-team/openflexo-core/issues/178)
+
 **Symptom.** `match X in set from c where (a = v, b = null)` did not look for an `X` whose `b` is `null`: it took the first
 unmatched instance with `a = v`, whatever its `b`. When every value was `null` (a variable that happens to be empty), the
 `match` took any unmatched instance. No message.
@@ -462,6 +464,8 @@ variables are removed at the end of a loop. Found by the external audit of the F
 
 ### CORE-D-121 — A path beginning with a parenthesed expression loses its beginning  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#185](https://github.com/openflexo-team/openflexo-core/issues/185)
+
 **Symptom.** `(box.kind).name` was read as `name`: at run time, `BindingVariable name does not exist` — or, when a variable or a
 property of that name is in scope, its value instead of the one asked for, with no message.
 
@@ -471,6 +475,18 @@ silently dropped.
 **Fix (2026-12-23).** When the whole expression in parentheses is itself a path (or a call, a creation, a nested parenthesis), it is
 taken as the beginning of the path. A cast, a conditional or an operation in parentheses is not changed by this fix: it is still dropped (`CORE-D-122`). Test:
 `AutomatedTests/TestParenthesedPath.fmlscript` (fml-cli-test).
+
+### CORE-D-123 — `=` used as a comparison in the `where` of a `select` loads and fails at run time  ·  `DONE`
+
+**Symptom.** `select Item from this where (selected.name = name)` was parsed without any message; running it failed with
+`Invalid binding 'selected.name = name' … searched class java.lang.Boolean having class java.lang.String`.
+
+**Cause.** `=` was read as an assignment everywhere, a condition included.
+
+**Fix (2026-12-23, branch 3.0).** In a `where` clause, and in the text of a condition read alone, `=` is read as `==`
+(`AssignmentExpressionNode`). The text is kept as written; validation reports the notation as deprecated and proposes to
+write the condition again from the model (`.name` then becomes `selected.name`) (`FetchRequestCondition.AssignmentNotationInConditionIsDeprecated`). Proven by `TestLeadingDot.fmlscript`,
+`TestLeadingDot` and `TestAssignmentNotationInCondition`.
 
 ## FML compilation unit loading
 
@@ -2262,6 +2278,8 @@ warnings revealed a listener leak of the validation reports, fixed in PAMELA (`P
 
 ### CORE-D-116 — Language server: completion hangs while the workspace loads  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#180](https://github.com/openflexo-team/openflexo-core/issues/180)
+
 **Symptom (seen 2026-12-22 in Eclipse, branch 3.0).** Asking for a completion just after opening a FML file showed "Computing
 proposals" for about a minute, with a whole OpenFlexo checkout in the workspace.
 
@@ -2275,6 +2293,8 @@ that the load is not paid at each reopening. The load itself is shortened by `CO
 
 ### CORE-D-117 — Language server: loading a large workspace takes a minute  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#181](https://github.com/openflexo-team/openflexo-core/issues/181)
+
 **Symptom (seen 2026-12-22 in Eclipse, branch 3.0).** With a whole OpenFlexo checkout as workspace folder (160 000 files, 236 units
 read), the diagnostics and the outline of the first file came after 60 s.
 
@@ -2285,7 +2305,42 @@ parents of each file (39 s); the folder was walked once per resource factory; `.
 `IgnoredFolders`); hidden folders and `node_modules` are left out. The same case takes 7.5 s, with the same units. Tests:
 `TestFMLWorkspaceFolders.buildOutputFoldersAreNotLoaded`, `theDiskIsReadAgainAfterTheLoad`, `theFilesAreListedOncePerLoad`.
 
+### CORE-D-119 — A forgotten `use` is an internal error when the adapter is already active  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#183](https://github.com/openflexo-team/openflexo-core/issues/183)
+
+**Symptom (2026-12-23, found by the tests of `ECLIPSE-F-2`).** A unit has a model slot (`JSONDocument json with JSONModelSlot();`) but no `use` for
+it. Opened after a unit that uses JSON, it shows one error at line 1, "Internal error of the FML language server [...]
+NullPointerException", instead of the error of the model slot. Opened when no other unit uses JSON, it is reported normally.
+
+**Cause (verified by the log).** The role class is found among the active technology adapters, but the model factory of the unit does not
+know it, since it is built from the `use` declarations: `ModelSlotPropertyNode.buildModelObjectFromAST` gets a `ModelExecutionException`
+("Unknown entity 'org.openflexo.ta.json.JSONModelSlot'"). The load then has no data, and
+`CompilationUnitResourceImpl.finalizeLoadResourceData` fails with the `NullPointerException`. The application loads units through the same code;
+not tried there.
+
+**Reproduction.** Two units in one folder, the first with the `use` of JSON, the second the same without it; open the first in the
+language server, then the second.
+
+**Real cause (2026-12-23).** `DefaultTechnologyAdapterService` received the technology to look into (a model slot class) and ignored it: roles,
+behaviours, edition actions, FML objects and types were looked up in maps shared by all the technologies seen so far. A unit with any other `use`
+thus resolved the roles of JSON once another unit had made them known. The same keyword in two technologies would have given the class of the
+last one seen (no such pair exists today).
+
+**Done (2026-12-23).** The maps are by technology, then by keyword: a kind is resolved with the `use` declarations of its unit only. A role or a
+behaviour whose technology is not declared becomes an `UnresolvedRole` or an `UnresolvedBehaviour`, as when its adapter is absent (`CORE-D-106`),
+and the rest of the unit is loaded. When the adapter is there, the validation gives the declaration to write: "the unit has no
+'use org.openflexo.ta.json.JSONModelSlot as JSON;' declaration" (`getMissingUseDeclaration()`). The `use` is not added by itself. The kinds
+and the types of FML and FML-RT are found without a `use`, as the model factory of every unit has them.
+
+**Left.** The types and the edition actions of a technology that is not declared keep their former message.
+
+**Checked.** `TestMissingUseDeclaration` (openflexo-json) gave the `NullPointerException` before the fix; `TestMissingDiagramUse` (openflexo-diagram)
+for the behaviours. None of the 670 units and scripts of the workspace relied on the former behaviour.
+
 ### CORE-D-120 — `instanceof` is spelled `instanceOf` in `FMLKeywords`  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#184](https://github.com/openflexo-team/openflexo-core/issues/184)
 
 **Symptom (found 2026-12-23 by comparing the lists of keywords).** `instanceof` is not coloured in VS Code and Eclipse, and an object can be
 named `instanceof`, which the FML parser then refuses.

@@ -1,7 +1,6 @@
 package org.openflexo.foundation.fml.parser;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -59,17 +58,31 @@ public class TestLeadingDot {
 	}
 
 	@Test
+	public void theFormerNotationIsDetected() {
+		assertTrue(uses("selected.a = b"));
+		assertTrue(uses("x && (selected.a = b)"));
+		assertFalse(uses("selected.a == b"));
+		assertFalse(uses("selected.a != \"x = y\""));
+		assertFalse(uses("selected.a >= 1"));
+	}
+
+	private static boolean uses(String text) {
+		return FetchRequestCondition.AssignmentNotationInConditionIsDeprecated.usesAssignmentNotation(text);
+	}
+
+	@Test
 	public void theDotIsRefusedInTheCriteriaOfAMatch() throws Exception {
 		String match = "match Item from this where (name = name) unmatched: new Item();";
 		parse(SOURCE.replace("List<Item> found", match + "\n\t\tList<Item> found"));
 		assertRefused(match.replace("= name", "= .name"));
 	}
 
-	/** Parsing only: '=' as a comparison fails at run time, with or without the dot (CORE-D-123) */
+	/** '=' is the former notation of '==' in a condition: it is kept as written, and '==' is written from the model (CORE-D-123) */
 	@Test
 	public void theDotIsAlsoAcceptedOnTheLeftOfAnAssignment() throws Exception {
 		String normalized = parse(SOURCE.replace(".name == name", ".name = .name")).getNormalizedFML();
-		assertTrue(normalized, normalized.contains("selected.name = selected.name"));
+		assertTrue(normalized, normalized.contains("selected.name == selected.name"));
+		assertTrue(parse(SOURCE.replace(".name == name", ".name = .name")).getFMLPrettyPrint().contains(".name = .name"));
 	}
 
 	@Test

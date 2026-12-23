@@ -106,6 +106,20 @@ public List<Article> b() {
 
 A `where` may read a derived (expression) property: `where (selected.isEntry)`.
 
+The candidate may be left out before the dot: `.kind` is `selected.kind`, and `.isValid()` is `selected.isValid()`.
+The candidate itself remains `selected`. The leading dot exists only in the `where` of a `select` or of a
+`begin match`; to cast a property of the candidate, parenthesize it, `(Fruit)(.content)`, since `(Fruit) .content`
+designates the member `content` of `Fruit`.
+
+```fml-member
+public List<Article> c(String kind) {
+	return select Article from (this) where (.kind == kind);
+}
+```
+
+A condition compares with `==`. `=`, which assigns nothing there, is the former notation: it is read as `==` and
+reported as deprecated.
+
 ### 10.2.4 Where `select` may be written
 
 `select` is an action of a **behaviour body**, and a keyword of `normal` and `binding`. It is not a script

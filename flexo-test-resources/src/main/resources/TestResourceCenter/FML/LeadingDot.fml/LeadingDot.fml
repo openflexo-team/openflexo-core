@@ -20,6 +20,12 @@ public model LeadingDot {
 		return found.size;
 	}
 
+	/** The former '=', read as '==' (CORE-D-123) */
+	public int countAssignNotation(String name) {
+		List<DotItem> found = select DotItem from this where (selected.name = name, (.tag.name = "red") || (.name = "none"));
+		return found.size;
+	}
+
 	public concept DotTag {
 		String name;
 		create(String name) {

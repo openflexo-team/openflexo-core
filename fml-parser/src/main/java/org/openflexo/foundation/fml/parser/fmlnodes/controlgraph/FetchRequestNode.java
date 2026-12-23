@@ -41,6 +41,8 @@ package org.openflexo.foundation.fml.parser.fmlnodes.controlgraph;
 import java.lang.reflect.Type;
 import java.util.logging.Logger;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.openflexo.connie.type.UnresolvedType;
 import org.openflexo.connie.DataBinding;
 import org.openflexo.connie.DataBinding.BindingDefinitionType;
@@ -287,7 +289,8 @@ public class FetchRequestNode<FR extends AbstractFetchRequest<?, ?, ?, ?>> exten
 
 		when(() -> hasWhereClause()).thenAppend(staticContents(SPACE, FMLKeywords.Where.getKeyword(), ""), getWhereFragment())
 		.thenAppend(staticContents(SPACE, "(", ""), getLParWhereFragment())
-		.thenAppend(textContents(preserving -> getWhereAsString(preserving)).keepingParsedTextWhileUnchanged(), getWhereConditionsFragment())
+		.thenAppend(textContents(preserving -> getWhereAsString(preserving)).keepingParsedTextWhileUnchanged(() -> getAssignmentNotations()),
+				getWhereConditionsFragment())
 		.thenAppend(staticContents(")"), getRParWhereFragment());
 
 		//append(staticContents(")"), getRParFromFragment());
@@ -314,6 +317,18 @@ public class FetchRequestNode<FR extends AbstractFetchRequest<?, ?, ?, ?>> exten
 			return getModelObject().getReceiver();
 		}
 		return null;
+	}
+
+	/** Which conditions still compare with '=': rewriting them changes the text to write, not what it means (CORE-D-123) */
+	private List<Boolean> getAssignmentNotations() {
+		List<Boolean> returned = new ArrayList<>();
+		if (getModelObject() != null) {
+			for (FetchRequestCondition condition : getModelObject().getConditions()) {
+				returned.add(FetchRequestCondition.AssignmentNotationInConditionIsDeprecated
+						.usesAssignmentNotation(condition.getCondition().getPrettyPrint()));
+			}
+		}
+		return returned;
 	}
 
 	private String getWhereAsString(boolean preserving) {

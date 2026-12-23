@@ -11,3 +11,5 @@ assert vmi.countNamed("a") == 1;
 assert vmi.countExplicit("a") == 1;
 assert vmi.countTagged("red") == 2;
 assert vmi.countNamed("none") == 0;
+assert vmi.countAssignNotation("a") == 1;
+assert vmi.countAssignNotation("special") == 0;

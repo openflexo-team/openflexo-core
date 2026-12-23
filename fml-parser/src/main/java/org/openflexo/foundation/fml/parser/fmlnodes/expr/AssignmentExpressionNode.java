@@ -38,6 +38,11 @@
 
 package org.openflexo.foundation.fml.parser.fmlnodes.expr;
 
+import org.openflexo.foundation.fml.rt.editionaction.MatchCondition;
+import org.openflexo.foundation.fml.parser.node.Node;
+import org.openflexo.foundation.fml.parser.node.AWhereClause;
+import org.openflexo.foundation.fml.expr.FMLBooleanBinaryOperator;
+import org.openflexo.foundation.fml.editionaction.FetchRequestCondition;
 import org.openflexo.connie.expr.BinaryOperator;
 import org.openflexo.foundation.fml.expr.FMLAssignOperator;
 import org.openflexo.foundation.fml.expr.FMLBinaryOperatorExpression;
@@ -62,6 +67,10 @@ public class AssignmentExpressionNode extends FMLBinaryOperatorExpressionNode<AA
 
 	@Override
 	public BinaryOperator getOperator() {
+		// Set by deserialize() on a condition, where '=' is read as '=='
+		if (getModelObject() != null && getModelObject().getOperator() == FMLBooleanBinaryOperator.EQUALS) {
+			return FMLBooleanBinaryOperator.EQUALS;
+		}
 		if (getASTNode() != null) {
 			// TODO: do for other assign operators
 			if (getASTNode().getAssignmentOperator() instanceof AAssignAssignmentOperator) {
@@ -77,10 +86,28 @@ public class AssignmentExpressionNode extends FMLBinaryOperatorExpressionNode<AA
 		return null;
 	}
 
+	/** True inside a 'where' clause of a compilation unit, or when the text of a condition is read alone */
+	private boolean isCondition() {
+		if (getExpressionFactory().getBindable() instanceof FetchRequestCondition
+				|| getExpressionFactory().getBindable() instanceof MatchCondition) {
+			return true;
+		}
+		for (Node node = getASTNode().parent(); node != null; node = node.parent()) {
+			if (node instanceof AWhereClause) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	@Override
 	public AssignmentExpressionNode deserialize() {
 		getModelObject().setLeftArgument(getExpressionFactory().getExpression(getASTNode().getLeft()));
 		getModelObject().setRightArgument(getExpressionFactory().getExpression(getASTNode().getRight()));
+		// A condition tests, it assigns nothing: '=' is the former notation of '==' there (CORE-D-123)
+		if (getModelObject().getOperator() == FMLAssignOperator.ASSIGN && isCondition()) {
+			getModelObject().setOperator(FMLBooleanBinaryOperator.EQUALS);
+		}
 		super.deserialize();
 		return this;
 	}

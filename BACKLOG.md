@@ -255,12 +255,13 @@ the domain of the default matching set, when `in` is absent. `match X from e` al
   any expression on each candidate replaces that comparison: what it costs on a large set, and whether `==` equalities are still recognised
   to keep an index.
 - Ambiguity of the legacy `where (w = wr)`: the left-hand side is a property name, not a path; `select … where (selected.name = "x")` with
-  `=` is already accepted today and must keep its meaning, with the warning.
+  `=` was parsed and failed at run time ([`CORE-D-123`](./FIXED_DEFECTS.md)): since 2026-12-23 it is read as `==` in a
+  condition, with the warning and its fix. `match` is left to do.
 - Impact: grammar (`fml.sablecc`), `MatchActionNode` and the pretty-print, `MatchingCriteria` (the property name and the validation rule
   added by `CORE-D-88`), `MatchFlexoConceptInstance`, the FML specification (`openflexo-core/spec`) and the website guide.
 
 **Acceptance criteria.** The same `where (…)` reads and behaves the same in `select` and in `match`; the existing `.fml` of the
-repositories still load and are migrated (no `=` left in a `where`); the use of `=` is reported as deprecated; round trip of the pretty-print; tests on the matching engine unchanged in behaviour.
+repositories still load and are migrated (no `=` left in a `where`); the use of `=` is reported as deprecated (done for `select`, `CORE-D-123`); round trip of the pretty-print; tests on the matching engine unchanged in behaviour.
 
 ### CORE-F-18 — `new` resolves its container by climbing the containment tree  ·  `DONE`
 
@@ -2619,6 +2620,8 @@ relies on). Texts shown by the proposals follow `.claude/rules/localization.md`.
 
 ### CORE-F-44 — The FML language server follows the folders added to and removed from the workspace of the client  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#187](https://github.com/openflexo-team/openflexo-core/issues/187)
+
 **Problem (2026-12-22).** The server declares no workspace folder capability and ignores `workspace/didChangeWorkspaceFolders`:
 the folders are those of `initialize`. In Eclipse (`ECLIPSE-F-1` in openflexo-eclipse) one server serves every project of the
 workspace: a project opened or created afterwards is not a resource center, and a closed one stays.
@@ -2630,6 +2633,8 @@ units of a removed one being unregistered from the library (`CORE-D-114`). Check
 openflexo-eclipse.
 
 ### CORE-F-45 — FML language server: the open file first, the workspace behind  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#188](https://github.com/openflexo-team/openflexo-core/issues/188)
 
 **Problem.** The diagnostics and the outline of the first file waited for the load of the whole workspace: about 8 s on a checkout of
 OpenFlexo, after `CORE-D-117`.
@@ -2662,6 +2667,8 @@ load, with the final diagnostics of units opened after it.
 is kept: only the units are protected. Read, not run.
 
 ### CORE-F-46 — Colouring of FML in the editors: names of imports, annotations  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#189](https://github.com/openflexo-team/openflexo-core/issues/189)
 
 **Problem.** In VS Code and Eclipse, a keyword in the qualified name of an import was coloured (`model` in
 `org.openflexo.ta.json.model.JSONDocument`), and the annotations had the colour of the keywords.

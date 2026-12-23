@@ -38,6 +38,12 @@
 
 package org.openflexo.foundation.fml.editionaction;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.openflexo.pamela.validation.ValidationWarning;
+import org.openflexo.pamela.validation.ValidationRule;
+import org.openflexo.pamela.validation.ValidationIssue;
+import org.openflexo.pamela.validation.FixProposal;
 import org.openflexo.foundation.fml.rt.CandidateEvaluationContext;
 import org.openflexo.foundation.fml.rt.error.FMLEvaluation;
 import org.openflexo.foundation.fml.rt.error.FMLExecutionException;
@@ -165,6 +171,62 @@ public interface FetchRequestCondition extends FlexoConceptObject {
 		@Override
 		public DataBinding<Boolean> getBinding(FetchRequestCondition object) {
 			return object.getCondition();
+		}
+	}
+
+	/**
+	 * A condition is a test: it is written with {@code ==}. A {@code =} is the former notation, read as {@code ==} and reported here. The fix
+	 * writes the condition again from the model, which holds the comparison.
+	 */
+	@DefineValidationRule
+	public static class AssignmentNotationInConditionIsDeprecated
+			extends ValidationRule<AssignmentNotationInConditionIsDeprecated, FetchRequestCondition> {
+
+		// A string or character literal, skipped, or a '=' which is not part of another operator
+		private static final Pattern ASSIGN = Pattern
+				.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|(?<![=!<>+\\-*/%&|^])=(?!=)");
+
+		public AssignmentNotationInConditionIsDeprecated() {
+			super(FetchRequestCondition.class, "assignment_notation_in_condition_is_deprecated");
+		}
+
+		/** True when the text of a condition compares with a '=' */
+		public static boolean usesAssignmentNotation(String text) {
+			if (text == null) {
+				return false;
+			}
+			Matcher m = ASSIGN.matcher(text);
+			while (m.find()) {
+				if (m.group().equals("=")) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		@Override
+		public ValidationIssue<AssignmentNotationInConditionIsDeprecated, FetchRequestCondition> applyValidation(
+				FetchRequestCondition condition) {
+			if (!condition.getCondition().isSet() || !usesAssignmentNotation(condition.getCondition().getPrettyPrint())) {
+				return null;
+			}
+			return new ValidationWarning<>(this, condition, "use_==_to_compare_in_a_condition", new UseEquals(this));
+		}
+
+		protected static class UseEquals extends FixProposal<AssignmentNotationInConditionIsDeprecated, FetchRequestCondition> {
+
+			public UseEquals(AssignmentNotationInConditionIsDeprecated rule) {
+				super("replace_=_with_==");
+			}
+
+			@Override
+			protected void fixAction() {
+				DataBinding<Boolean> condition = getValidable().getCondition();
+				String text = condition.toString();
+				// An expression equal to the current one would keep the text it was typed with: forget it first
+				condition.setExpression(null);
+				condition.setUnparsedBinding(text);
+			}
 		}
 	}
 

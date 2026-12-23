@@ -376,6 +376,8 @@ disabled action is not a failure), and discard the partly built instance in the 
 
 ### CORE-D-122 — A path beginning with a cast, a conditional or an operation in parentheses silently loses it  ·  `TODO`
 
+**GitHub:** [openflexo-team/openflexo-core#186](https://github.com/openflexo-team/openflexo-core/issues/186)
+
 **Symptom.** `((Item) a).name`, `(a as Item).name`, `(true ? a : a).name` are read as `name`, and `(a.name + name).length()` as
 `length()`, with no message. The path is then invalid at run time, or gives the value of another `name` in scope.
 
@@ -387,19 +389,6 @@ is reported. The rest of `CORE-D-121`. A literal receiver is dropped too (`CORE-
 **Options.** Report an error; or let a path begin with any expression (Connie).
 
 **Workaround.** Put the value in a local variable first.
-
-### CORE-D-123 — `=` used as a comparison in the `where` of a `select` loads and fails at run time  ·  `TODO`
-
-**Symptom.** `select Item from this where (selected.name = name)` is parsed without any message; running it fails with
-`Invalid binding 'selected.name = name' … searched class java.lang.Boolean having class java.lang.String`.
-
-**Verified (2026-12-23, branch 3.0, fml-cli script).** By execution. The leading dot of `CORE-F-21` changes nothing to it.
-Some `.fml` of the repositories are written this way (`FMLParsingExamples/TestSelect.fml`): they are only parsed by the tests.
-
-**Consequence for `CORE-F-17`.** That entry says `=` in a `where` is accepted today and must keep its meaning: at run time it has
-none. It has to be either read as `==` with the deprecation warning, or reported as an error.
-
-**Workaround.** Write `==`.
 
 ## FML compilation unit loading
 
@@ -759,6 +748,8 @@ objects (the traps of `CORE-D-21`..`CORE-D-28`); a loaded resource that is modif
 
 ### CORE-D-114 — The VirtualModelLibrary keeps the compilation units of a removed resource center  ·  `TODO`
 
+**GitHub:** [openflexo-team/openflexo-core#179](https://github.com/openflexo-team/openflexo-core/issues/179)
+
 **Symptom.** After `FlexoResourceCenterService.removeFromResourceCenters`, `VirtualModelLibrary.getCompilationUnitResources()` still
 gives the units of that resource center, and they are still found by their URI: `ResourceManager` unregisters the resources, the library
 only fires `getResourceCenters()`.
@@ -770,6 +761,8 @@ the units itself (`FMLWorkspace.removeFolder`, `CORE-F-44`). Not reproduced in t
 
 ### CORE-D-118 — Language server: an ignored folder opened after its parent is not loaded  ·  `TODO`
 
+**GitHub:** [openflexo-team/openflexo-core#182](https://github.com/openflexo-team/openflexo-core/issues/182)
+
 **Symptom (found by review 2026-12-22, by reading, not reproduced).** The client opens a repository, then one of its hidden folders as a
 folder of its own (a git worktree under `.worktrees/`, for instance): the units of the second are not analysed.
 
@@ -777,24 +770,6 @@ folder of its own (a git worktree under `.worktrees/`, for instance): the units 
 resource center contained in another one. In the reverse order it works. `build/` and `bin/` are concerned too.
 
 **Workaround.** Open the inner folder alone, or first.
-
-### CORE-D-119 — A forgotten `use` is an internal error when the adapter is already active  ·  `TODO`
-
-**Symptom (2026-12-23, found by the tests of `ECLIPSE-F-2`).** A unit has a model slot (`JSONDocument json with JSONModelSlot();`) but no `use` for
-it. Opened after a unit that uses JSON, it shows one error at line 1, "Internal error of the FML language server [...]
-NullPointerException", instead of the error of the model slot. Opened when no other unit uses JSON, it is reported normally.
-
-**Cause (verified by the log).** The role class is found among the active technology adapters, but the model factory of the unit does not
-know it, since it is built from the `use` declarations: `ModelSlotPropertyNode.buildModelObjectFromAST` gets a `ModelExecutionException`
-("Unknown entity 'org.openflexo.ta.json.JSONModelSlot'"). The load then has no data, and
-`CompilationUnitResourceImpl.finalizeLoadResourceData` fails with the `NullPointerException`. The application loads units through the same code;
-not tried there.
-
-**Fix to consider.** Report an issue at the model slot ("no `use` declaration for JSONModelSlot") when the factory does not know the role
-class, and load the rest of the unit.
-
-**Reproduction.** Two units in one folder, the first with the `use` of JSON, the second the same without it; open the first in the
-language server, then the second.
 
 ## Resources: loading
 

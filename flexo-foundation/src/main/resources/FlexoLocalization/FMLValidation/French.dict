@@ -39,6 +39,8 @@ assignation_of_a_variable_to_itself=Une variable est affect\u00E9e \u00E0 elle-m
 assignation_of_a_variable_to_itself_description=Une affectation dont les deux c\u00F4t\u00E9s portent le m\u00EAme nom ne fait rien. Quand un argument masque une propri\u00E9t\u00E9 de ce nom, la propri\u00E9t\u00E9 n'est pas affect\u00E9e : \u00E9crire this.nom = nom
 assigned_type_must_be_resolved=Le type affect\u00E9 doit pouvoir \u00EAtre r\u00E9solu
 assigned_type_must_be_resolved_description=Le type affect\u00E9 n'a pas pu \u00EAtre r\u00E9solu \: v\u00E9rifiez qu'il est d\u00E9clar\u00E9 ou import\u00E9
+assignment_notation_in_condition_is_deprecated=La notation \= est d\u00E9pr\u00E9ci\u00E9e dans une condition
+assignment_notation_in_condition_is_deprecated_description=Une condition compare, elle n'affecte rien : la notation est \=\=. \= est toujours lu comme \=\=, mais d\u00E9pr\u00E9ci\u00E9
 behaviour_must_be_resolved=Le comportement doit \u00EAtre r\u00E9solu
 behaviour_must_be_resolved_description=Le type d'un comportement doit \u00EAtre connu : son TechnologyAdapter doit \u00EAtre disponible
 binding_'($binding.bindingName)'_is_not_valid\:\ ($binding)=L'expression '($binding.bindingName)' est invalide\: ($binding)
@@ -48,7 +50,9 @@ binding_'($binding.bindingName)'_is_required_but_value_is_invalid\:\ ($binding)=
 binding_'($binding.bindingName)'_is_required_but_was_not_set=L'expression '($binding.bindingName)' doit \u00EAtre d\u00E9finie
 cannot_resolve_action_($validable.editionActionName)=Impossible de r\u00E9soudre l'action ($validable.editionActionName)
 cannot_resolve_behaviour_($validable.behaviourKind)=Impossible de r\u00E9soudre le type de comportement ($validable.behaviourKind) : son TechnologyAdapter n'est pas disponible, ou le type est inconnu
+cannot_resolve_behaviour_($validable.behaviourKind)_without_($validable.missingUseDeclaration)=Impossible de r\u00E9soudre le type de comportement ($validable.behaviourKind) : l'unit\u00E9 n'a pas de d\u00E9claration '($validable.missingUseDeclaration)'
 cannot_resolve_role_($validable.roleKind)=Impossible de r\u00E9soudre le type de r\u00F4le ($validable.roleKind) : son TechnologyAdapter n'est pas disponible, ou le type est inconnu
+cannot_resolve_role_($validable.roleKind)_without_($validable.missingUseDeclaration)=Impossible de r\u00E9soudre le type de r\u00F4le ($validable.roleKind) : l'unit\u00E9 n'a pas de d\u00E9claration '($validable.missingUseDeclaration)'
 cannot_resolve_technology_adapter_($validable.tAId)=Impossible de r\u00E9soudre le TechnologyAdapter ($validable.tAId)
 cannot_resolve_type_($validable.type)=Impossible de r\u00E9soudre le type ($validable.type)
 catch_clause_is_unreachable=La clause catch n'est jamais atteinte
@@ -128,6 +132,7 @@ property_($validable.propertyName)_required_in_($validable.object.implementedInt
 property_($validable.propertyName)_shadows_an_other_property=La propri\u00E9t\u00E9 ($validable.propertyName) masque une autre propri\u00E9t\u00E9
 property_(object.propertyName)_shadows_an_other_property=La propri\u00E9t\u00E9 (object.propertyName) masque une autre propri\u00E9t\u00E9
 property_(validable.propertyName)_shadows_an_other_property=La propri\u00E9t\u00E9 (validable.propertyName) masque une autre propri\u00E9t\u00E9
+replace_\=_with_\=\==Remplacer \= par \=\=
 revalidating=Nouvelle validation en cours
 role_must_be_resolved=Le r\u00F4le doit \u00EAtre r\u00E9solu
 role_must_be_resolved_description=Le type d'un r\u00F4le doit \u00EAtre connu : son TechnologyAdapter doit \u00EAtre disponible
@@ -164,6 +169,7 @@ unhandled_exceptions_($exceptionNames)_must_be_caught_or_declared=Les exceptions
 unknown_property_($validable.propertyName)_for_($validable.object.implementedInterface.simpleName)=La propri\u00E9t\u00E9 ($validable.propertyName) n'est pas d\u00E9finie pour ($validable.object.implementedInterface.simpleName)
 unresolved_type_($typeAsString)=Type non r\u00E9solu \: ($typeAsString)
 unresolved_type_($validable.type)=Type non resolu \: ($validable.type)
+use_\=\=_to_compare_in_a_condition=La notation \= est d\u00E9pr\u00E9ci\u00E9e dans une condition : comparer avec \=\=
 use_the_name_of_the_argument_instead_of_parameters_dot_name=Utiliser le nom de l'argument au lieu de parameters.nom
 validating=Validation en cours
 variable_($hidingNames)_hides_a_type_of_the_same_name=La variable ($hidingNames) masque un type du m\u00EAme nom
