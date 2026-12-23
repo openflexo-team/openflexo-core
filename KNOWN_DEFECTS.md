@@ -741,6 +741,24 @@ resource center contained in another one. In the reverse order it works. `build/
 
 **Workaround.** Open the inner folder alone, or first.
 
+### CORE-D-119 — A forgotten `use` is an internal error when the adapter is already active  ·  `TODO`
+
+**Symptom (2026-12-23, found by the tests of `ECLIPSE-F-2`).** A unit has a model slot (`JSONDocument json with JSONModelSlot();`) but no `use` for
+it. Opened after a unit that uses JSON, it shows one error at line 1, "Internal error of the FML language server [...]
+NullPointerException", instead of the error of the model slot. Opened when no other unit uses JSON, it is reported normally.
+
+**Cause (verified by the log).** The role class is found among the active technology adapters, but the model factory of the unit does not
+know it, since it is built from the `use` declarations: `ModelSlotPropertyNode.buildModelObjectFromAST` gets a `ModelExecutionException`
+("Unknown entity 'org.openflexo.ta.json.JSONModelSlot'"). The load then has no data, and
+`CompilationUnitResourceImpl.finalizeLoadResourceData` fails with the `NullPointerException`. The application loads units through the same code;
+not tried there.
+
+**Fix to consider.** Report an issue at the model slot ("no `use` declaration for JSONModelSlot") when the factory does not know the role
+class, and load the rest of the unit.
+
+**Reproduction.** Two units in one folder, the first with the `use` of JSON, the second the same without it; open the first in the
+language server, then the second.
+
 ## Resources: loading
 
 ### CORE-D-29 — A string addition on a binding path fails in a GINA component: `data.owner.name + ".prj"`  ·  `TODO`
