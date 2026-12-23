@@ -61,6 +61,7 @@ import org.openflexo.foundation.fml.FMLTechnologyAdapter;
 import org.openflexo.foundation.fml.FlexoConceptInstanceType;
 import org.openflexo.foundation.fml.TechnologySpecificType;
 import org.openflexo.foundation.fml.UseModelSlotDeclaration;
+import org.openflexo.foundation.technologyadapter.ModelSlot;
 import org.openflexo.foundation.fml.VirtualModelInstanceType;
 import org.openflexo.foundation.fml.parser.analysis.DepthFirstAdapter;
 import org.openflexo.foundation.fml.parser.node.ABooleanPrimitiveType;
@@ -584,6 +585,13 @@ public class TypeFactory extends DepthFirstAdapter {
 			}
 			Class<? extends TechnologySpecificType<?>> technologySpecificType = typingSpace.getServiceManager()
 					.getTechnologyAdapterService().getTechnologySpecificType(useModelSlotDeclaration.getModelSlotClass(), identifier);
+			if (technologySpecificType != null) {
+				return technologySpecificType;
+			}
+		}
+		for (Class<? extends ModelSlot<?, ?>> modelSlotClass : FMLFactory.IMPLICIT_MODEL_SLOTS) {
+			Class<? extends TechnologySpecificType<?>> technologySpecificType = typingSpace.getServiceManager()
+					.getTechnologyAdapterService().getTechnologySpecificType(modelSlotClass, identifier);
 			if (technologySpecificType != null) {
 				return technologySpecificType;
 			}

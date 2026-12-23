@@ -43,6 +43,7 @@ import java.io.PrintStream;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.Iterator;
@@ -119,11 +120,12 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 
 	private Map<Class<? extends TechnologyAdapter<?>>, List<Class<? extends TechnologySpecificType>>> availableTechnologySpecificTypes;
 
-	private Map<String, Class<? extends FlexoBehaviour>> availableBehavioursByFMLKeyword;
-	private Map<String, Class<? extends FlexoRole<?>>> availableRolesByFMLKeyword;
-	private Map<String, Class<? extends EditionAction>> availableEditionActionsByFMLKeyword;
-	private Map<String, Class<? extends FMLObject>> availableFMLObjectsByFMLKeyword;
-	private Map<String, Class<? extends TechnologySpecificType>> availableTechnologySpecificTypesByFMLKeyword;
+	/** By model slot class (a type: by technology adapter class), then by keyword: a keyword means nothing outside its technology (CORE-D-119) */
+	private Map<Class<?>, Map<String, Class<? extends FlexoBehaviour>>> availableBehavioursByFMLKeyword;
+	private Map<Class<?>, Map<String, Class<? extends FlexoRole<?>>>> availableRolesByFMLKeyword;
+	private Map<Class<?>, Map<String, Class<? extends EditionAction>>> availableEditionActionsByFMLKeyword;
+	private Map<Class<?>, Map<String, Class<? extends FMLObject>>> availableFMLObjectsByFMLKeyword;
+	private Map<Class<?>, Map<String, Class<? extends TechnologySpecificType>>> availableTechnologySpecificTypesByFMLKeyword;
 
 	// private Map<Class<? extends ModelSlot<?,?>>, List<Class<? extends FlexoBehaviourArgument>>> availableFlexoBehaviourParameterTypes;
 
@@ -538,27 +540,27 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 		if (returned == null) {
 			returned = new ArrayList<>();
 			appendDeclareFlexoRoles(returned, modelSlotClass);
-			availableFlexoRoleTypes.put(modelSlotClass, returned);
 			for (Class<? extends FlexoRole<?>> roleClass : returned) {
 				FML annotation = roleClass.getAnnotation(FML.class);
 				if (annotation != null) {
-					availableRolesByFMLKeyword.put(annotation.value(), roleClass);
+					store(availableRolesByFMLKeyword, modelSlotClass, annotation.value(), roleClass);
 					// System.out.println("store " + roleClass + " for " + annotation.value());
 				}
 				// Also store it using class name
-				availableRolesByFMLKeyword.put(roleClass.getSimpleName(), roleClass);
+				store(availableRolesByFMLKeyword, modelSlotClass, roleClass.getSimpleName(), roleClass);
 				// System.out.println("store " + roleClass + " for " + roleClass.getSimpleName());
 			}
 			// Do it for the ModelSlot itself
 			FML annotation = modelSlotClass.getAnnotation(FML.class);
 			if (annotation != null) {
-				availableRolesByFMLKeyword.put(annotation.value(), modelSlotClass);
+				store(availableRolesByFMLKeyword, modelSlotClass, annotation.value(), modelSlotClass);
 				// System.out.println("store " + modelSlotClass + " for " + annotation.value());
 			}
 			// Also store it using class name
-			availableRolesByFMLKeyword.put(modelSlotClass.getSimpleName(), modelSlotClass);
+			store(availableRolesByFMLKeyword, modelSlotClass, modelSlotClass.getSimpleName(), modelSlotClass);
 			// System.out.println("store " + modelSlotClass + " for " + modelSlotClass.getSimpleName());
 
+			availableFlexoRoleTypes.put(modelSlotClass, returned);
 		}
 		return returned;
 	}
@@ -575,17 +577,17 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 		if (returned == null) {
 			returned = new ArrayList<>();
 			appendEditionActionTypes(returned, modelSlotClass);
-			availableEditionActionTypes.put(modelSlotClass, returned);
 			for (Class<? extends EditionAction> editionActionClass : returned) {
 				FML annotation = editionActionClass.getAnnotation(FML.class);
 				if (annotation != null) {
-					availableEditionActionsByFMLKeyword.put(annotation.value(), editionActionClass);
+					store(availableEditionActionsByFMLKeyword, modelSlotClass, annotation.value(), editionActionClass);
 					// System.out.println("store " + editionActionClass + " for " + annotation.value());
 				}
 				// Also store it using class name
-				availableEditionActionsByFMLKeyword.put(editionActionClass.getSimpleName(), editionActionClass);
+				store(availableEditionActionsByFMLKeyword, modelSlotClass, editionActionClass.getSimpleName(), editionActionClass);
 				// System.out.println("store " + editionActionClass + " for " + editionActionClass.getSimpleName());
 			}
+			availableEditionActionTypes.put(modelSlotClass, returned);
 		}
 		return returned;
 
@@ -607,17 +609,17 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 		if (returned == null) {
 			returned = new ArrayList<>();
 			appendTechnologySpecificTypes(returned, taClass);
-			availableTechnologySpecificTypes.put(taClass, returned);
 			for (Class<? extends TechnologySpecificType> taSpecificClass : returned) {
 				FML annotation = taSpecificClass.getAnnotation(FML.class);
 				if (annotation != null) {
-					availableTechnologySpecificTypesByFMLKeyword.put(annotation.value(), taSpecificClass);
+					store(availableTechnologySpecificTypesByFMLKeyword, taClass, annotation.value(), taSpecificClass);
 					// System.out.println("store " + editionActionClass + " for " + annotation.value());
 				}
 				// Also store it using class name
-				availableTechnologySpecificTypesByFMLKeyword.put(taSpecificClass.getSimpleName(), taSpecificClass);
+				store(availableTechnologySpecificTypesByFMLKeyword, taClass, taSpecificClass.getSimpleName(), taSpecificClass);
 				// System.out.println("store " + editionActionClass + " for " + editionActionClass.getSimpleName());
 			}
+			availableTechnologySpecificTypes.put(taClass, returned);
 		}
 		return (List) returned;
 
@@ -638,17 +640,17 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 			try {
 				pamelaMetaModel = PamelaMetaModelLibrary.retrieveMetaModel(modelSlotClass);
 				appendFMLObjectsTypes(returned, modelSlotClass, pamelaMetaModel);
-				availableFMLObjectsTypes.put(modelSlotClass, returned);
 				for (Class<? extends FMLObject> objectClass : returned) {
 					FML annotation = objectClass.getAnnotation(FML.class);
 					if (annotation != null) {
-						availableFMLObjectsByFMLKeyword.put(annotation.value(), objectClass);
+						store(availableFMLObjectsByFMLKeyword, modelSlotClass, annotation.value(), objectClass);
 						// System.out.println("store " + objectClass + " for " + annotation.value());
 					}
 					// Also store it using class name
-					availableFMLObjectsByFMLKeyword.put(objectClass.getSimpleName(), objectClass);
+					store(availableFMLObjectsByFMLKeyword, modelSlotClass, objectClass.getSimpleName(), objectClass);
 					// System.out.println("store " + objectClass + " for " + objectClass.getSimpleName());
 				}
+				availableFMLObjectsTypes.put(modelSlotClass, returned);
 			} catch (ModelDefinitionException e) {
 				// TODO Auto-generated catch block
 				e.printStackTrace();
@@ -706,45 +708,53 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 		if (returned == null) {
 			returned = new ArrayList<>();
 			appendFlexoBehaviourTypes(returned, modelSlotClass);
-			availableFlexoBehaviourTypes.put(modelSlotClass, returned);
 			for (Class<? extends FlexoBehaviour> behaviourClass : returned) {
 				FML annotation = behaviourClass.getAnnotation(FML.class);
 				if (annotation != null) {
-					availableBehavioursByFMLKeyword.put(annotation.value(), behaviourClass);
+					store(availableBehavioursByFMLKeyword, modelSlotClass, annotation.value(), behaviourClass);
 					// System.out.println("store " + behaviourClass + " for " + annotation.value());
 				}
 				// Also store it using class name
-				availableBehavioursByFMLKeyword.put(behaviourClass.getSimpleName(), behaviourClass);
+				store(availableBehavioursByFMLKeyword, modelSlotClass, behaviourClass.getSimpleName(), behaviourClass);
 				// System.out.println("store " + behaviourClass + " for " + behaviourClass.getSimpleName());
 			}
+			availableFlexoBehaviourTypes.put(modelSlotClass, returned);
 		}
 		return returned;
+	}
+
+	private static <C> void store(Map<Class<?>, Map<String, C>> classes, Class<?> technology, String keyword, C storedClass) {
+		classes.computeIfAbsent(technology, c -> new HashMap<>()).put(keyword, storedClass);
+	}
+
+	private static <C> C find(Map<Class<?>, Map<String, C>> classes, Class<?> technology, String keyword) {
+		return classes.getOrDefault(technology, Collections.emptyMap()).get(keyword);
 	}
 
 	@Override
 	public <MS extends ModelSlot<?, ?>> Class<? extends FlexoBehaviour> getFlexoBehaviour(Class<MS> modelSlotClass,
 			String behaviourKeyword) {
 		getAvailableFlexoBehaviourTypes(modelSlotClass);
-		return availableBehavioursByFMLKeyword.get(behaviourKeyword);
+		return find(availableBehavioursByFMLKeyword, modelSlotClass, behaviourKeyword);
 	}
 
 	@Override
 	public <MS extends ModelSlot<?, ?>> Class<? extends FlexoRole<?>> getFlexoRole(Class<MS> modelSlotClass, String roleKeyword) {
 		getAvailableFlexoRoleTypes(modelSlotClass);
-		return availableRolesByFMLKeyword.get(roleKeyword);
+		return find(availableRolesByFMLKeyword, modelSlotClass, roleKeyword);
 	}
 
 	@Override
 	public <MS extends ModelSlot<?, ?>> Class<? extends TechnologySpecificAction<?, ?>> getEditionAction(Class<MS> modelSlotClass,
 			String editionActionKeyword) {
 		getAvailableEditionActionTypes(modelSlotClass);
-		return (Class<? extends TechnologySpecificAction<?, ?>>) availableEditionActionsByFMLKeyword.get(editionActionKeyword);
+		return (Class<? extends TechnologySpecificAction<?, ?>>) find(availableEditionActionsByFMLKeyword, modelSlotClass, editionActionKeyword);
 	}
 
 	@Override
 	public <MS extends ModelSlot<?, ?>> Class<? extends FMLObject> getFMLObject(Class<MS> modelSlotClass, String objectKeyword) {
 		getAvailableFMLObjectTypes(modelSlotClass);
-		return availableFMLObjectsByFMLKeyword.get(objectKeyword);
+		return find(availableFMLObjectsByFMLKeyword, modelSlotClass, objectKeyword);
 	}
 
 	@Override
@@ -752,7 +762,7 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 			String identifier) {
 		TechnologyAdapter<?> ta = getTechnologyAdapterForModelSlot(modelSlotClass);
 		getAvailableTechnologySpecificTypes(ta.getClass());
-		return (Class) availableTechnologySpecificTypesByFMLKeyword.get(identifier);
+		return (Class) find(availableTechnologySpecificTypesByFMLKeyword, ta.getClass(), identifier);
 	}
 
 	private static void appendDeclareFlexoRoles(List<Class<? extends FlexoRole<?>>> aList, Class<?> cl) {

@@ -43,6 +43,7 @@ import org.openflexo.pamela.annotations.ImplementationClass;
 import org.openflexo.pamela.annotations.ModelEntity;
 import org.openflexo.pamela.annotations.PropertyIdentifier;
 import org.openflexo.pamela.annotations.Setter;
+import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
 import org.openflexo.pamela.annotations.DefineValidationRule;
 import org.openflexo.pamela.validation.ValidationError;
 import org.openflexo.pamela.validation.ValidationIssue;
@@ -95,7 +96,19 @@ public interface UnresolvedBehaviour extends FlexoBehaviour {
 	@Setter(PARAMETERS_TEXT_KEY)
 	public void setParametersText(String parametersText);
 
+	/**
+	 * @return the declaration that would resolve the kind (see {@link UnresolvedRole#getMissingUseDeclaration()}), or null
+	 */
+	public String getMissingUseDeclaration();
+
 	public static abstract class UnresolvedBehaviourImpl extends FlexoBehaviourImpl implements UnresolvedBehaviour {
+
+		@Override
+		public String getMissingUseDeclaration() {
+			TechnologyAdapterService service = getServiceManager() != null ? getServiceManager().getTechnologyAdapterService() : null;
+			return UnresolvedRole.UnresolvedRoleImpl.getMissingUseDeclaration(this, getTAId(),
+					modelSlotClass -> service.getFlexoBehaviour(modelSlotClass, getBehaviourKind()));
+		}
 	}
 
 	@DefineValidationRule
@@ -106,6 +119,10 @@ public interface UnresolvedBehaviour extends FlexoBehaviour {
 
 		@Override
 		public ValidationIssue<BehaviourMustBeResolved, UnresolvedBehaviour> applyValidation(UnresolvedBehaviour behaviour) {
+			if (behaviour.getMissingUseDeclaration() != null) {
+				return new ValidationError<>(this, behaviour,
+						"cannot_resolve_behaviour_($validable.behaviourKind)_without_($validable.missingUseDeclaration)");
+			}
 			return new ValidationError<>(this, behaviour, "cannot_resolve_behaviour_($validable.behaviourKind)");
 		}
 	}

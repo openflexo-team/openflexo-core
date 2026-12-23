@@ -39,11 +39,14 @@
 package org.openflexo.foundation.fml;
 
 import java.lang.reflect.Type;
+import java.util.function.Function;
 
 import org.openflexo.foundation.fml.rt.ActorReference;
 import org.openflexo.foundation.fml.rt.FMLRTTechnologyAdapter;
 import org.openflexo.foundation.fml.rt.FlexoConceptInstance;
+import org.openflexo.foundation.technologyadapter.ModelSlot;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapter;
+import org.openflexo.foundation.technologyadapter.TechnologyAdapterService;
 import org.openflexo.pamela.annotations.DefineValidationRule;
 import org.openflexo.pamela.annotations.Getter;
 import org.openflexo.pamela.annotations.ImplementationClass;
@@ -53,6 +56,7 @@ import org.openflexo.pamela.annotations.Setter;
 import org.openflexo.pamela.validation.ValidationError;
 import org.openflexo.pamela.validation.ValidationIssue;
 import org.openflexo.pamela.validation.ValidationRule;
+import org.openflexo.toolbox.JavaUtils;
 
 /**
  * A role or a model slot declared with a kind that cannot be resolved ({@code JSONDocument network with JSONModelSlot();}): its
@@ -109,6 +113,12 @@ public interface UnresolvedRole extends FlexoRole<Object> {
 	@Setter(PARAMETERS_TEXT_KEY)
 	public void setParametersText(String parametersText);
 
+	/**
+	 * @return the declaration that would resolve the kind, as to be written ({@code use org.openflexo.ta.json.JSONModelSlot as JSON;}): its
+	 *         technology adapter is there, but the unit does not declare it; null when a {@code use} is not what is missing
+	 */
+	public String getMissingUseDeclaration();
+
 	public static abstract class UnresolvedRoleImpl extends FlexoRoleImpl<Object> implements UnresolvedRole {
 
 		private Type type;
@@ -126,6 +136,47 @@ public interface UnresolvedRole extends FlexoRole<Object> {
 				notifyChange(TYPE_KEY, oldValue, type);
 				notifyResultingTypeChanged();
 			}
+		}
+
+		@Override
+		public String getMissingUseDeclaration() {
+			TechnologyAdapterService service = getServiceManager() != null ? getServiceManager().getTechnologyAdapterService() : null;
+			return getMissingUseDeclaration(this, getTAId(), modelSlotClass -> service.getFlexoRole(modelSlotClass, getRoleKind()));
+		}
+
+		/**
+		 * @param kindLookup
+		 *            gives the class of the kind in the technology of a model slot class, or null
+		 */
+		static String getMissingUseDeclaration(FMLObject object, String taId,
+				Function<Class<? extends ModelSlot<?, ?>>, Class<?>> kindLookup) {
+			FMLCompilationUnit unit = object.getDeclaringCompilationUnit();
+			if (unit == null || object.getServiceManager() == null) {
+				return null;
+			}
+			// The declarations of the unit itself: a kind is resolved with them only
+			for (UseModelSlotDeclaration use : unit.getUseDeclarations()) {
+				if (use.getModelSlotClass() != null && kindLookup.apply(use.getModelSlotClass()) != null
+						|| taId != null && taId.equals(use.getAbbrev())) {
+					return null;
+				}
+			}
+			// The model slot class that is itself the kind, else the first one that has it, by name (always the same answer)
+			Class<? extends ModelSlot<?, ?>> missing = null;
+			TechnologyAdapter<?> missingTechnology = null;
+			for (TechnologyAdapter<?> ta : object.getServiceManager().getTechnologyAdapterService().getTechnologyAdapters()) {
+				for (Class<? extends ModelSlot<?, ?>> modelSlotClass : ta.getAvailableModelSlotTypes()) {
+					Class<?> found = kindLookup.apply(modelSlotClass);
+					if (found != null && (missing == null || found == modelSlotClass
+							|| kindLookup.apply(missing) != missing && modelSlotClass.getName().compareTo(missing.getName()) < 0)) {
+						missing = modelSlotClass;
+						missingTechnology = ta;
+					}
+				}
+			}
+			return missing == null ? null
+					: "use " + missing.getName() + " as "
+							+ (taId != null ? taId : JavaUtils.getConstantJavaName(missingTechnology.getIdentifier())) + ";";
 		}
 
 		@Override
@@ -168,6 +219,9 @@ public interface UnresolvedRole extends FlexoRole<Object> {
 
 		@Override
 		public ValidationIssue<RoleMustBeResolved, UnresolvedRole> applyValidation(UnresolvedRole role) {
+			if (role.getMissingUseDeclaration() != null) {
+				return new ValidationError<>(this, role, "cannot_resolve_role_($validable.roleKind)_without_($validable.missingUseDeclaration)");
+			}
 			return new ValidationError<>(this, role, "cannot_resolve_role_($validable.roleKind)");
 		}
 	}

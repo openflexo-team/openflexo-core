@@ -40,6 +40,7 @@ package org.openflexo.foundation.fml.parser;
 
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 
@@ -58,6 +59,7 @@ import org.openflexo.foundation.fml.UnresolvedBehaviour;
 import org.openflexo.foundation.fml.UnresolvedRole;
 import org.openflexo.foundation.fml.parser.node.TIdent;
 import org.openflexo.foundation.fml.rt.FMLRTModelSlot;
+import org.openflexo.foundation.fml.ta.FMLModelSlot;
 import org.openflexo.foundation.technologyadapter.ModelSlot;
 import org.openflexo.foundation.technologyadapter.TechnologyAdapter;
 import org.openflexo.pamela.model.ModelEntity;
@@ -83,6 +85,9 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 		super(analyzer);
 	}
 
+	/** The technologies every unit has, declared or not, as its model factory does (FMLModelFactory.retrieveTechnologySpecificClasses) */
+	static final List<Class<? extends ModelSlot<?, ?>>> IMPLICIT_MODEL_SLOTS = List.of(FMLRTModelSlot.class, FMLModelSlot.class);
+
 	public Class<? extends FlexoRole<?>> getRoleClass(TIdent roleIdentifier) {
 		if (roleIdentifier.getText().equals(AbstractFMLTypingSpace.MODEL_INSTANCE)) {
 			return FMLRTModelSlot.class;
@@ -96,6 +101,12 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 				continue;
 			}
 			Class<? extends FlexoRole<?>> roleClass = getRoleClass(roleIdentifier, useModelSlotDeclaration.getModelSlotClass());
+			if (roleClass != null) {
+				return roleClass;
+			}
+		}
+		for (Class<? extends ModelSlot<?, ?>> modelSlotClass : IMPLICIT_MODEL_SLOTS) {
+			Class<? extends FlexoRole<?>> roleClass = getRoleClass(roleIdentifier, modelSlotClass);
 			if (roleClass != null) {
 				return roleClass;
 			}
@@ -238,6 +249,12 @@ public class FMLFactory extends SemanticsAnalyzerFactory {
 			}
 			Class<? extends FlexoBehaviour> behaviourClass = getBehaviourClass(behaviourIdentifier,
 					useModelSlotDeclaration.getModelSlotClass());
+			if (behaviourClass != null) {
+				return behaviourClass;
+			}
+		}
+		for (Class<? extends ModelSlot<?, ?>> modelSlotClass : IMPLICIT_MODEL_SLOTS) {
+			Class<? extends FlexoBehaviour> behaviourClass = getBehaviourClass(behaviourIdentifier, modelSlotClass);
 			if (behaviourClass != null) {
 				return behaviourClass;
 			}
