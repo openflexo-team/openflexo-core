@@ -1,0 +1,13 @@
+// CORE-F-21: a leading dot designates the candidate of a where clause.
+service ResourceCenterService add_temp_rc;
+virtualModel = load -r ["http://openflexo.org/test/TestResourceCenter/LeadingDot.fml"];
+vmi = new LeadingDot() with (name="f21");
+red = vmi.new DotTag("red");
+blue = vmi.new DotTag("blue");
+vmi.new DotItem("a", red);
+vmi.new DotItem("x", red);
+vmi.new DotItem("special", blue);
+assert vmi.countNamed("a") == 1;
+assert vmi.countExplicit("a") == 1;
+assert vmi.countTagged("red") == 2;
+assert vmi.countNamed("none") == 0;

@@ -1,0 +1,33 @@
+/**
+ * A path whose beginning is in parentheses keeps its beginning.
+ */
+@URI("http://openflexo.org/test/TestResourceCenter/ParenthesedPath.fml")
+public model ParenthesedPath {
+
+	public String kindName(ParenBox box) {
+		return (box.kind).name;
+	}
+
+	public String nestedKindName(ParenBox box) {
+		return ((box.kind)).name.toUpperCase();
+	}
+
+	public int countOfKind(String kind) {
+		List<ParenBox> found = select ParenBox from this where ((selected.kind).name == kind);
+		return found.size;
+	}
+
+	public concept ParenKind {
+		String name;
+		create(String name) {
+			this.name = name;
+		}
+	}
+
+	public concept ParenBox {
+		ParenKind kind;
+		create(ParenKind kind) {
+			this.kind = kind;
+		}
+	}
+}

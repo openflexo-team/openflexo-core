@@ -41,6 +41,8 @@ package org.openflexo.foundation.fml.parser.fmlnodes.expr;
 import org.openflexo.connie.Bindable;
 import org.openflexo.connie.BindingVariable;
 import org.openflexo.connie.expr.UnresolvedBindingVariable;
+import org.openflexo.foundation.fml.editionaction.FetchRequestCondition;
+import org.openflexo.foundation.fml.parser.node.TCandidateDot;
 import org.openflexo.foundation.fml.parser.FMLSemanticsAnalyzer;
 import org.openflexo.foundation.fml.parser.node.TIdent;
 import org.openflexo.foundation.fml.parser.node.Token;
@@ -64,13 +66,15 @@ public class BindingVariableNode extends AbstractBindingPathElementNode<Token, B
 	@Override
 	public BindingVariable buildModelObjectFromAST(Token astNode) {
 		if (getBindable() != null) {
+			// A leading dot names the candidate of the enclosing 'where' (CORE-F-21)
+			String name = astNode instanceof TCandidateDot ? FetchRequestCondition.SELECTED : astNode.getText();
 			BindingVariable bindingVariable = null;
 			if (getBindable().getBindingModel() != null) {
-				bindingVariable = getBindable().getBindingModel().bindingVariableNamed(astNode.getText());
+				bindingVariable = getBindable().getBindingModel().bindingVariableNamed(name);
 			}
 			if (bindingVariable == null) {
 				// Unresolved
-				bindingVariable = new UnresolvedBindingVariable(astNode.getText());
+				bindingVariable = new UnresolvedBindingVariable(name);
 			}
 			// System.out.println(" > BV: " + bindingVariable);
 			return bindingVariable;

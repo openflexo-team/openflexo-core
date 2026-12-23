@@ -374,6 +374,20 @@ disabled action is not a failure), and discard the partly built instance in the 
 
 ---
 
+### CORE-D-122 — A path beginning with a cast, a conditional or an operation in parentheses silently loses it  ·  `TODO`
+
+**Symptom.** `((Item) a).name`, `(a as Item).name`, `(true ? a : a).name` are read as `name`, and `(a.name + name).length()` as
+`length()`, with no message. The path is then invalid at run time, or gives the value of another `name` in scope.
+
+**Verified (2026-12-23, branch 3.0).** `FMLExpressionParser.parse` on each form.
+
+**Cause.** A binding path cannot begin with such an expression: `BindingPathFactory.getParenthesedPrimary` returns null and nothing
+is reported. The rest of `CORE-D-121`. A literal receiver is dropped too (`CORE-D-19`).
+
+**Options.** Report an error; or let a path begin with any expression (Connie).
+
+**Workaround.** Put the value in a local variable first.
+
 ## FML compilation unit loading
 
 ### CORE-D-16 — A namespace alias is not resolved in an annotation: `@URI(NS+"…")` silently registers the model under another address  ·  `TODO`

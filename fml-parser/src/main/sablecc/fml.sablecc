@@ -201,6 +201,8 @@ Tokens
    comma = ',';
    dollar = '$';
    dot = '.';
+   // Never matched: the CustomLexer turns into it a dot which begins an expression, as in 'where (.name == x)' (CORE-F-21)
+   {normal} candidate_dot = ;
    dot_dot = '..';
    dot_dot_dot = '...';
    {normal,binding->normal,script} semi  = ';';
@@ -1017,6 +1019,7 @@ Productions
      | {field}                  field_access
      | {method}                 method_invocation
      | {new_instance}           new_instance
+     | {candidate}              candidate_dot ident
      ;
 
    primary_no_id =
@@ -1025,6 +1028,7 @@ Productions
      | {field}                  field_access
      | {method}                 method_invocation
      | {new_instance}           new_instance
+     | {candidate}              candidate_dot ident
 //     | {fml_action_expression}  fml_action_exp
      ;
 

@@ -70,6 +70,25 @@ import org.openflexo.foundation.fml.parser.fmlnodes.expr.MethodCallBindingPathEl
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.SimplePathElementNode;
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.StaticMethodCallBindingPathElementNode;
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.SuperMethodCallBindingPathElementNode;
+import org.openflexo.foundation.fml.parser.node.AExpressionPrimaryNoId;
+import org.openflexo.foundation.fml.parser.node.APrimaryPostfixExp;
+import org.openflexo.foundation.fml.parser.node.APostfixUnaryExpNotPlusMinus;
+import org.openflexo.foundation.fml.parser.node.AUnaryUnaryExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleMultExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleAddExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleShiftExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleRelationalExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleEqualityExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleAndExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleExclusiveOrExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleInclusiveOrExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleConditionalAndExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleConditionalOrExp;
+import org.openflexo.foundation.fml.parser.node.ASimpleConditionalExp;
+import org.openflexo.foundation.fml.parser.node.AConditionalExpression;
+import org.openflexo.foundation.fml.parser.node.TCandidateDot;
+import org.openflexo.foundation.fml.parser.node.ACandidatePrimaryNoId;
+import org.openflexo.foundation.fml.parser.node.ACandidateCalleePrimary;
 import org.openflexo.foundation.fml.parser.node.AConceptAuthorizedKwInCompositeIdent;
 import org.openflexo.foundation.fml.parser.node.ACreateAuthorizedKwInCompositeIdent;
 import org.openflexo.foundation.fml.parser.node.AEscapedCompositeIdent;
@@ -261,6 +280,72 @@ public class BindingPathFactory {
 		else if (node instanceof ANewInstancePrimaryNoId) {
 			appendBindingPath(((ANewInstancePrimaryNoId) node).getNewInstance());
 		}
+		else if (node instanceof AExpressionPrimaryNoId) {
+			// '(a.b).c': the beginning of the path is in parentheses (CORE-D-121)
+			PPrimary primary = getParenthesedPrimary(((AExpressionPrimaryNoId) node).getExpression());
+			if (primary != null) {
+				appendBindingPath(primary);
+			}
+		}
+		else if (node instanceof ACandidatePrimaryNoId) {
+			appendCandidateBindingPath(((ACandidatePrimaryNoId) node).getCandidateDot(), ((ACandidatePrimaryNoId) node).getIdent());
+		}
+	}
+
+	/** '.name' is 'selected.name': the leading dot stands for the candidate of the enclosing 'where' (CORE-F-21) */
+	private void appendCandidateBindingPath(TCandidateDot candidateDot, TIdent ident) {
+		makeNormalBindingPathElement(candidateDot);
+		appendBindingPath(ident);
+	}
+
+	/** The primary which is the whole of the given expression, or null when the expression is an operation, a cast... */
+	private static PPrimary getParenthesedPrimary(Node node) {
+		if (node instanceof AConditionalExpression) {
+			node = ((AConditionalExpression) node).getConditionalExp();
+		}
+		if (node instanceof ASimpleConditionalExp) {
+			node = ((ASimpleConditionalExp) node).getConditionalOrExp();
+		}
+		if (node instanceof ASimpleConditionalOrExp) {
+			node = ((ASimpleConditionalOrExp) node).getConditionalAndExp();
+		}
+		if (node instanceof ASimpleConditionalAndExp) {
+			node = ((ASimpleConditionalAndExp) node).getInclusiveOrExp();
+		}
+		if (node instanceof ASimpleInclusiveOrExp) {
+			node = ((ASimpleInclusiveOrExp) node).getExclusiveOrExp();
+		}
+		if (node instanceof ASimpleExclusiveOrExp) {
+			node = ((ASimpleExclusiveOrExp) node).getAndExp();
+		}
+		if (node instanceof ASimpleAndExp) {
+			node = ((ASimpleAndExp) node).getEqualityExp();
+		}
+		if (node instanceof ASimpleEqualityExp) {
+			node = ((ASimpleEqualityExp) node).getRelationalExp();
+		}
+		if (node instanceof ASimpleRelationalExp) {
+			node = ((ASimpleRelationalExp) node).getShiftExp();
+		}
+		if (node instanceof ASimpleShiftExp) {
+			node = ((ASimpleShiftExp) node).getAddExp();
+		}
+		if (node instanceof ASimpleAddExp) {
+			node = ((ASimpleAddExp) node).getMultExp();
+		}
+		if (node instanceof ASimpleMultExp) {
+			node = ((ASimpleMultExp) node).getUnaryExp();
+		}
+		if (node instanceof AUnaryUnaryExp) {
+			node = ((AUnaryUnaryExp) node).getUnaryExpNotPlusMinus();
+		}
+		if (node instanceof APostfixUnaryExpNotPlusMinus) {
+			node = ((APostfixUnaryExpNotPlusMinus) node).getPostfixExp();
+		}
+		if (node instanceof APrimaryPostfixExp) {
+			node = ((APrimaryPostfixExp) node).getPrimary();
+		}
+		return node instanceof PPrimary ? (PPrimary) node : null;
 	}
 
 	private void appendBindingPath(PFieldAccess node) {
@@ -411,6 +496,9 @@ public class BindingPathFactory {
 		}
 		else if (node instanceof ANewInstanceCalleePrimary) {
 			appendBindingPath(((ANewInstanceCalleePrimary) node).getNewInstance());
+		}
+		else if (node instanceof ACandidateCalleePrimary) {
+			appendCandidateBindingPath(((ACandidateCalleePrimary) node).getCandidateDot(), ((ACandidateCalleePrimary) node).getIdent());
 		}
 	}
 

@@ -1,0 +1,41 @@
+/**
+ * CORE-F-21: in a where clause, a leading dot designates the candidate.
+ */
+@URI("http://openflexo.org/test/TestResourceCenter/LeadingDot.fml")
+public model LeadingDot {
+
+	public int countNamed(String name) {
+		List<DotItem> found = select DotItem from this where (.name == name);
+		return found.size;
+	}
+
+	public int countTagged(String tag) {
+		List<DotItem> found = select DotItem from this
+			where (!.name.equals("x"), .tag.name == tag || .isSpecial());
+		return found.size;
+	}
+
+	public int countExplicit(String name) {
+		List<DotItem> found = select DotItem from this where (selected.name == name);
+		return found.size;
+	}
+
+	public concept DotTag {
+		String name;
+		create(String name) {
+			this.name = name;
+		}
+	}
+
+	public concept DotItem {
+		String name;
+		DotTag tag;
+		create(String name, DotTag tag) {
+			this.name = name;
+			this.tag = tag;
+		}
+		public boolean isSpecial() {
+			return name == "special";
+		}
+	}
+}

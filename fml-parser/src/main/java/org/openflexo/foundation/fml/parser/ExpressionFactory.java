@@ -52,6 +52,7 @@ import org.openflexo.foundation.fml.parser.fmlnodes.expr.StringConstantNode;
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.TrueConstantNode;
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.UnaryMinusExpressionNode;
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.UnaryPlusExpressionNode;
+import org.openflexo.foundation.fml.parser.node.ACandidatePrimaryNoId;
 import org.openflexo.foundation.fml.parser.node.AAmpAmpConditionalAndExp;
 import org.openflexo.foundation.fml.parser.node.AAmpAndExp;
 import org.openflexo.foundation.fml.parser.node.AAssignmentExpression;
@@ -295,6 +296,18 @@ public class ExpressionFactory extends AbstractExpressionFactory {
 	@Override
 	public void outAMethodPrimaryNoId(AMethodPrimaryNoId node) {
 		super.outAMethodPrimaryNoId(node);
+		popBindingPathNode(node);
+	}
+
+	@Override
+	public void inACandidatePrimaryNoId(ACandidatePrimaryNoId node) {
+		super.inACandidatePrimaryNoId(node);
+		pushBindingPathNode(node);
+	}
+
+	@Override
+	public void outACandidatePrimaryNoId(ACandidatePrimaryNoId node) {
+		super.outACandidatePrimaryNoId(node);
 		popBindingPathNode(node);
 	}
 

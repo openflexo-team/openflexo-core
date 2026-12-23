@@ -237,6 +237,19 @@ match Holder in ms from this where (w = wr) unmatched: new Holder(wr)
 **Decision (2026-12-22).** `null` is a value like another: `selected.p == null` selects the instances whose `p` is `null`, as `p = null`
 does since [`CORE-D-112`](./FIXED_DEFECTS.md). The two notations have the same meaning, so the migration is mechanical.
 
+**Form of `match` (decided 2026-12-23).** `match` reads like `select`: `from` designates where the instance is looked
+for, a matching set or a container according to its type.
+
+```
+MatchingSet<Badge> badges = begin match Badge from this;
+match Badge from badges where (selected.member == m) unmatched: new Badge(m);
+end match Badge from badges unmatched: delete();
+```
+
+The former `match X in set from container` and `end match X in set` stay accepted, with a deprecation warning. With `in`, the
+`from` of a `match` is evaluated and has no effect (read in `MatchFlexoConceptInstance.execute()`, 2026-12-23): it only gives
+the domain of the default matching set, when `in` is absent. `match X from e` already parses: the type of `e` decides.
+
 **To settle.**
 - The matching engine compares the values of properties (a key per instance, `MatchingSet.matchFlexoConceptInstance(criterias)`). Evaluating
   any expression on each candidate replaces that comparison: what it costs on a large set, and whether `==` equalities are still recognised
@@ -348,7 +361,22 @@ Verified on the current `3.0` branch: `selected` is a binding variable created b
 
 **Goal.** Let the author write the condition without naming the element: an anonymous way of referring to the candidate, so that nothing has to be guessed.
 
-**Open questions.** Nothing is decided yet; the design is part of this entry.
+**Decisions (2026-12-23).**
+- The anonymous reference is a leading dot: `where (.name == name)`, in the `where` of `select`, `match` and `begin match`.
+  No bare property name, which would be ambiguous with a variable of the same name.
+- It is optional: `selected` stays valid, without warning, and remains the way to designate the element itself
+  (`selected instanceof Association`).
+- What the author wrote is kept. Text that Openflexo writes itself uses the short form.
+
+**Prototype (2026-12-23, not delivered).** `candidate_dot`, a token that `CustomLexer` makes of a dot following `(`, `,`, `&&`,
+`==`...: no grammar conflict, and the text written is kept. To solve before delivery:
+- a text beginning with the dot (`.name == "x"`) cannot be read alone, while a binding is reparsed from its own text;
+- `.name = x` is refused (not a left-hand side, and `=` is not in the list);
+- the dot is accepted outside a `where`, where it takes any variable named `selected`;
+- error messages name the internal token; scripts do not accept the form; keywords after the dot are refused;
+- text written from the model still says `selected.name`.
+
+**Open questions** (those not settled by the decisions above).
 - Syntax of the anonymous reference: a leading dot (`where (.name == "x")`), a bare property name (`where (name == "x")`, resolved on the candidate type), or another form. How is a leading dot disambiguated in the grammar, and how does a bare name interact with variables of the enclosing behaviour that have the same name?
 - Compatibility: does `selected` remain valid, or is it deprecated with a migration message (as `=` is in `CORE-F-17`)? Are the existing `.fml` migrated?
 - Scope: `select` and fetch requests only, or also `begin match … where`? The left-hand side of a `match` where is already a property of the matched concept (`where (w = wr)`), which this must not break.

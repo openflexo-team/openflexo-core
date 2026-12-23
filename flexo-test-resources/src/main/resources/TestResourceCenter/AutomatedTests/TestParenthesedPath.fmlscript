@@ -1,0 +1,10 @@
+// A path whose beginning is in parentheses keeps its beginning.
+service ResourceCenterService add_temp_rc;
+virtualModel = load -r ["http://openflexo.org/test/TestResourceCenter/ParenthesedPath.fml"];
+vmi = new ParenthesedPath() with (name="paren");
+red = vmi.new ParenKind("red");
+box = vmi.new ParenBox(red);
+assert vmi.kindName(box) == "red";
+assert vmi.nestedKindName(box) == "RED";
+assert vmi.countOfKind("red") == 1;
+assert vmi.countOfKind("blue") == 0;

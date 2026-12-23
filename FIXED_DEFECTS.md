@@ -460,6 +460,18 @@ variables are removed at the end of a loop. Found by the external audit of the F
 
 ---
 
+### CORE-D-121 — A path beginning with a parenthesed expression loses its beginning  ·  `DONE`
+
+**Symptom.** `(box.kind).name` was read as `name`: at run time, `BindingVariable name does not exist` — or, when a variable or a
+property of that name is in scope, its value instead of the one asked for, with no message.
+
+**Cause.** `BindingPathFactory` had no case for an expression in parentheses (`AExpressionPrimaryNoId`): the receiver of the path was
+silently dropped.
+
+**Fix (2026-12-23).** When the whole expression in parentheses is itself a path (or a call, a creation, a nested parenthesis), it is
+taken as the beginning of the path. A cast, a conditional or an operation in parentheses is not changed by this fix: it is still dropped (`CORE-D-122`). Test:
+`AutomatedTests/TestParenthesedPath.fmlscript` (fml-cli-test).
+
 ## FML compilation unit loading
 
 ### CORE-D-14 — Compilation units importing each other load forever, or keep bindings analyzed against partial types  ·  `DONE`

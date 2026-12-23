@@ -49,6 +49,7 @@ import org.openflexo.foundation.fml.parser.BindingPathFactory;
 import org.openflexo.foundation.fml.parser.FMLCompilationUnitSemanticsAnalyzer;
 import org.openflexo.foundation.fml.parser.FMLSemanticsAnalyzer;
 import org.openflexo.foundation.fml.parser.ObjectNode;
+import org.openflexo.foundation.fml.parser.node.ACandidateCalleePrimary;
 import org.openflexo.foundation.fml.parser.node.AFieldPrimaryNoId;
 import org.openflexo.foundation.fml.parser.node.AFieldCalleePrimary;
 import org.openflexo.foundation.fml.parser.node.AIdentifierCalleePrimary;
@@ -148,6 +149,9 @@ public abstract class AbstractBindingPathElementNode<N extends Node, BPE extends
 				return fullQualifiedIdentifier.substring(fullQualifiedIdentifier.lastIndexOf(".") + 1);
 			}
 			return fullQualifiedIdentifier;
+		}
+		else if (primary instanceof ACandidateCalleePrimary) {
+			return ((ACandidateCalleePrimary) primary).getIdent().getText();
 		}
 		else if (primary instanceof AFieldCalleePrimary) {
 			return getLastPathIdentifier(((AFieldCalleePrimary) primary).getFieldAccess());
