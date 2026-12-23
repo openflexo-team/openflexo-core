@@ -14,6 +14,9 @@
       "include": "#annotations"
     },
     {
+      "include": "#paths"
+    },
+    {
       "include": "#keywords"
     },
     {
@@ -62,8 +65,22 @@
     "annotations": {
       "patterns": [
         {
-          "name": "storage.type.annotation.fml",
-          "match": "@[A-Za-z_][A-Za-z0-9_]*"
+          "comment": "The scope of the decorators of Python and TypeScript: the themes give it a colour of its own, unlike storage.type.annotation",
+          "name": "entity.name.function.decorator.fml",
+          "match": "@[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*"
+        }
+      ]
+    },
+    "paths": {
+      "patterns": [
+        {
+          "comment": "The qualified name of an import or a use has no colour: a keyword in it (org.openflexo.ta.json.model.JSONDocument) is a name",
+          "match": "\\b(import|use)\\s+[A-Za-z_][A-Za-z0-9_]*(?:\\s*\\.\\s*[A-Za-z_][A-Za-z0-9_]*)+",
+          "captures": {
+            "1": {
+              "name": "keyword.other.fml"
+            }
+          }
         }
       ]
     },

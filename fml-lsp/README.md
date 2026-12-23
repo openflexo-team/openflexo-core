@@ -47,7 +47,8 @@ At the root of the distribution, written by the build plugin (`lspServer { }` bl
 
 `editor/` of the distribution holds `fml.tmLanguage.json` (TextMate grammar, sources in `src/main/editor`) and
 `language-configuration.json` (brackets, comments, indentation), used by the clients (VS Code, Eclipse). The grammar was generated from
-the keywords of `FMLKeywords` and the tokens of `fml.sablecc`: regenerate it when they change.
+the keywords of `FMLKeywords` and the tokens of `fml.sablecc`: regenerate the rule `keywords` when they change (the other rules are
+written by hand).
 
 ## Workspace folders
 

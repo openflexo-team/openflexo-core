@@ -2633,3 +2633,16 @@ load, with the final diagnostics of units opened after it.
 
 **Known limit.** Loading a folder before another may change which of two resources of a technology (ontology, metamodel) with the same URI
 is kept: only the units are protected. Read, not run.
+
+### CORE-F-46 — Colouring of FML in the editors: names of imports, annotations  ·  `DONE`
+
+**Problem.** In VS Code and Eclipse, a keyword in the qualified name of an import was coloured (`model` in
+`org.openflexo.ta.json.model.JSONDocument`), and the annotations had the colour of the keywords.
+
+**Done (2026-12-23).** In the grammar the editors share (`fml-lsp/src/main/editor/fml.tmLanguage.json`), as in the FML editor of the
+application:
+- the qualified name after `import` or `use` has no colour;
+- an annotation has the scope `entity.name.function.decorator`, that of the decorators of other languages: ochre in the light themes of
+  VS Code, pale yellow in the dark ones. The name of an annotation may be qualified (`@ns.Label`).
+
+The rule `paths` is written by hand: keep it when the keywords are regenerated.
