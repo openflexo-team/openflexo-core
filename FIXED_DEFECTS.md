@@ -478,6 +478,8 @@ taken as the beginning of the path. A cast, a conditional or an operation in par
 
 ### CORE-D-123 — `=` used as a comparison in the `where` of a `select` loads and fails at run time  ·  `DONE`
 
+**GitHub:** [openflexo-team/openflexo-core#190](https://github.com/openflexo-team/openflexo-core/issues/190)
+
 **Symptom.** `select Item from this where (selected.name = name)` was parsed without any message; running it failed with
 `Invalid binding 'selected.name = name' … searched class java.lang.Boolean having class java.lang.String`.
 
