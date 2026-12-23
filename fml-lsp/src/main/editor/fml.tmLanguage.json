@@ -88,7 +88,7 @@
       "patterns": [
         {
           "name": "keyword.other.fml",
-          "match": "\\b(instanceOf|exception|namespace|onfailure|protected|unmatched|abstract|required|concept|connect|default|extends|finally|private|receive|typedef|action|assert|create|delete|import|listen|notify|public|return|select|throws|unique|values|begin|catch|event|match|model|super|throw|using|where|while|else|enum|fire|from|then|with|end|for|get|log|new|set|try|use|as|do|if|in)\\b"
+          "match": "\\b(instanceof|exception|namespace|onfailure|protected|unmatched|abstract|required|concept|connect|default|extends|finally|private|receive|typedef|action|assert|create|delete|import|listen|notify|public|return|select|throws|unique|values|begin|catch|event|match|model|super|throw|using|where|while|else|enum|fire|from|then|with|end|for|get|log|new|set|try|use|as|do|if|in)\\b"
         }
       ]
     },

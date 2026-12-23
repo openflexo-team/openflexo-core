@@ -2272,3 +2272,13 @@ parents of each file (39 s); the folder was walked once per resource factory; `.
 **Fix.** While a folder loads, it is walked once and each folder is judged once (`WorkspaceResourceCenter.load`,
 `IgnoredFolders`); hidden folders and `node_modules` are left out. The same case takes 7.5 s, with the same units. Tests:
 `TestFMLWorkspaceFolders.buildOutputFoldersAreNotLoaded`, `theDiskIsReadAgainAfterTheLoad`, `theFilesAreListedOncePerLoad`.
+
+### CORE-D-120 — `instanceof` is spelled `instanceOf` in `FMLKeywords`  ·  `DONE`
+
+**Symptom (found 2026-12-23 by comparing the lists of keywords).** `instanceof` is not coloured in VS Code and Eclipse, and an object can be
+named `instanceof`, which the FML parser then refuses.
+
+**Cause.** `FMLKeywords` said `instanceOf`, which is not the token of `fml.sablecc`. The colouring grammar of the editors was generated from it.
+
+**Fix (2026-12-23).** Both say `instanceof`. `TestFMLGrammarOfEditors` (fml-lsp) checks that the colouring grammar has all the keywords of
+`FMLKeywords`.

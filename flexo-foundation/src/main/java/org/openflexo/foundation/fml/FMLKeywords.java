@@ -204,7 +204,7 @@ public enum FMLKeywords {
 	InstanceOf {
 		@Override
 		public String getKeyword() {
-			return "instanceOf";
+			return "instanceof";
 		}
 	},
 	Listen {
