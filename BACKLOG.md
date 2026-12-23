@@ -2363,7 +2363,7 @@ options of its manifest, it answers `initialize`; `--version` prints the version
 every jar against `fml-lsp.json`, starts the server with the main class and the JVM options of the manifest, and its end-to-end test gets
 the diagnostics of the server in VS Code (builds #2 to #4, `VSCODE-F-3`).
 
-### CORE-F-39 — The workspace of the FML language server: imports written back, copies and classpath resource centers  ·  `IN PROGRESS`
+### CORE-F-39 — The workspace of the FML language server: imports written back, copies and classpath resource centers  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#172](https://github.com/openflexo-team/openflexo-core/issues/172)
 
@@ -2384,6 +2384,17 @@ For the classpath: keep them (the units of the adapters may be imported) or load
 declared by a `.classpath`, `build/` beside a Gradle build file, `target/` beside a `pom.xml` (`IgnoredFolders`). Left: the imports
 written back, the resource centers of the classpath.
 
+**Decided with the user (2026-12-23) — the imports.** Not written back: the server no longer calls `manageImports()`, which declares in the model what
+printing the unit would write, since it never prints it. On 169 units of the workspace, it added the `use` of FML-RT, `java.lang.String` and
+classes that a `use` already brings: nothing that the text needs. The diagnostics of these units are the same without it.
+
+The model may still have declarations that the text does not: the load of a unit adds them, and so does the merge of a property whose type is new.
+The completion took them for imported: in a unit that writes `java.util.ArrayList` in full, it proposed `ArrayList` without its `import`. It now
+reads the Java imports in the text (`ImportPlace.importedClasses`), in the integrated editor too. Tests: `aClassWrittenWithItsQualifiedNameIsNotImported` and the two
+that follow it, in `TestFMLCompletionRequest`.
+
+**Decided with the user (2026-12-23) — the classpath.** Left as it is. In the published server and its four adapters, one jar declares resources, that
+of OWL: the standard ontologies, which it needs, and no FML unit. To be looked at again if an adapter comes with units.
 
 ### CORE-F-40 — FML language server: follow-up of the navigation and of the file events  ·  `TODO`
 

@@ -55,6 +55,7 @@ import org.eclipse.lsp4j.services.LanguageServer;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.lsp.workspace.FMLWorkspace;
 
 /**
@@ -72,6 +73,15 @@ public class TestFMLCompletionRequest {
 	static final String A_TAIL = "  }\n}\n";
 	static final String A_TEXT = A_HEAD + "    return item.twice();\n" + A_TAIL;
 
+	/** A class written with its qualified name, which no import declares */
+	private static final String Q_HEAD = "@URI(\"http://openflexo.org/test/lsp/completion/Q.fml\")\n@Version(\"0.1\")\nmodel Q {\n"
+			+ "  java.util.ArrayList<String> kept;\n  concept Part {\n  }\n  Part part with ConceptInstance();\n  public void fill() {\n";
+	private static final String Q_TEXT = Q_HEAD + "    kept = null;\n  }\n}\n";
+
+	private static FMLWorkspace workspace;
+	private static String qUri;
+	private static String addedUri;
+	private static String brokenUri;
 	private static String aUri;
 	private static LanguageServer remote;
 	private static int version = 1;
@@ -83,12 +93,16 @@ public class TestFMLCompletionRequest {
 		aUri = write(workspaceDir.toFile(), "A", A_TEXT).toURI().toString();
 		String bUri = write(workspaceDir.toFile(), "B", B_TEXT).toURI().toString();
 
+		qUri = write(workspaceDir.toFile(), "Q", Q_TEXT).toURI().toString();
+		addedUri = write(workspaceDir.toFile(), "Added", Q_TEXT.replace("Q", "Added")).toURI().toString();
+		brokenUri = write(workspaceDir.toFile(), "Broken", Q_TEXT.replace("Q", "Broken")).toURI().toString();
+
 		PipedInputStream serverIn = new PipedInputStream();
 		PipedOutputStream clientOut = new PipedOutputStream(serverIn);
 		PipedInputStream clientIn = new PipedInputStream();
 		PipedOutputStream serverOut = new PipedOutputStream(clientIn);
 		LSPService service = FMLLanguageServerLauncher.startStandaloneServer(LSPTransport.stdio(serverIn, serverOut), 0);
-		FMLWorkspace workspace = service.getWorkspace();
+		workspace = service.getWorkspace();
 		Launcher<LanguageServer> clientLauncher = LSPLauncher.createClientLauncher(new RecordingClient(), clientIn, clientOut);
 		remote = clientLauncher.getRemoteProxy();
 		clientLauncher.startListening();
@@ -103,6 +117,7 @@ public class TestFMLCompletionRequest {
 		workspace.waitLoaded(60, TimeUnit.SECONDS);
 		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(bUri, "fml", 1, B_TEXT)));
 		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(aUri, "fml", 1, A_TEXT)));
+		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(qUri, "fml", 1, Q_TEXT)));
 	}
 
 	private static File write(File workspaceDir, String name, String text) throws Exception {
@@ -302,6 +317,56 @@ public class TestFMLCompletionRequest {
 		assertEquals("\nimport java.util.ArrayList;", list.getAdditionalTextEdits().get(0).getNewText());
 		// After the import of B, the third line
 		assertEquals(2, list.getAdditionalTextEdits().get(0).getRange().getStart().getLine());
+	}
+
+	/** What the text does not import is not taken for imported (CORE-F-39) */
+	@Test
+	public void aClassWrittenWithItsQualifiedNameIsNotImported() throws Exception {
+		remote.getTextDocumentService().documentSymbol(new DocumentSymbolParams(new TextDocumentIdentifier(qUri))).get(60, TimeUnit.SECONDS);
+		FMLCompilationUnit unit = workspace.findResource(qUri).getLoadedResourceData();
+		assertEquals(List.of(), unit.getJavaImports());
+		assertEquals(List.of(), unit.getUseDeclarations());
+
+		String typed = Q_TEXT.replace("kept = null;", "kept = new ArrayLi");
+		change(qUri, 2, typed);
+		assertComesWithItsImport(qUri, typed, "ArrayLi", "java.util.ArrayList");
+	}
+
+	/** Completes at the end of {@code kept = new <prefix>}, the only statement of fill() */
+	private static void assertComesWithItsImport(String uri, String text, String prefix, String qualified) throws Exception {
+		int offset = text.indexOf("kept = new " + prefix) + ("kept = new " + prefix).length();
+		int line = (int) text.substring(0, offset).chars().filter(c -> c == '\n').count();
+		List<CompletionItem> items = complete(uri, line, offset - (text.lastIndexOf('\n', offset - 1) + 1)).stream()
+				.filter(i -> qualified.equals(i.getDetail())).collect(Collectors.toList());
+		assertEquals(items.toString(), 1, items.size());
+		assertNotNull("no import added", items.get(0).getAdditionalTextEdits());
+		assertEquals("import " + qualified + ";", items.get(0).getAdditionalTextEdits().get(0).getNewText().trim());
+	}
+
+	/** The model declares the import again when a property is added: the text is what counts (CORE-F-39) */
+	@Test
+	public void norIsTheClassOfAPropertyAddedSinceTheUnitWasOpened() throws Exception {
+		String opened = Q_TEXT.replace("Q", "Added");
+		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(addedUri, "fml", 1, opened)));
+		String added = opened.replace("  concept Part", "  java.util.LinkedList<String> other;\n  concept Part");
+		change(addedUri, 2, added);
+		remote.getTextDocumentService().documentSymbol(new DocumentSymbolParams(new TextDocumentIdentifier(addedUri))).get(60, TimeUnit.SECONDS);
+		String typed = added.replace("kept = null;", "kept = new LinkedLi");
+		change(addedUri, 3, typed);
+		assertComesWithItsImport(addedUri, typed, "LinkedLi", "java.util.LinkedList");
+	}
+
+	/** The unit loaded from the disk has declarations its text does not have */
+	@Test
+	public void norInADocumentOpenedOnATextThatDoesNotParse() throws Exception {
+		String typed = Q_TEXT.replace("Q", "Broken").replace("kept = null;", "kept = new ArrayLi");
+		remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(brokenUri, "fml", 1, typed)));
+		assertComesWithItsImport(brokenUri, typed, "ArrayLi", "java.util.ArrayList");
+	}
+
+	private static void change(String uri, int newVersion, String text) {
+		remote.getTextDocumentService().didChange(new DidChangeTextDocumentParams(new VersionedTextDocumentIdentifier(uri, newVersion),
+				List.of(new TextDocumentContentChangeEvent(text))));
 	}
 
 	@Test

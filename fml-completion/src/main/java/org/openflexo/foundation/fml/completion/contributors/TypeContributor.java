@@ -13,7 +13,6 @@ import org.openflexo.foundation.fml.FlexoConcept;
 import org.openflexo.foundation.fml.FlexoEnum;
 import org.openflexo.foundation.fml.FlexoEvent;
 import org.openflexo.foundation.fml.FlexoException;
-import org.openflexo.foundation.fml.JavaImportDeclaration;
 import org.openflexo.foundation.fml.TypeDeclaration;
 import org.openflexo.foundation.fml.UseModelSlotDeclaration;
 import org.openflexo.foundation.fml.FlexoRole;
@@ -83,10 +82,9 @@ public class TypeContributor implements CompletionContributor {
 			return;
 		}
 		concepts(context, sink, unit, true, new HashSet<>());
-		for (JavaImportDeclaration java : unit.getJavaImports()) {
-			String name = java.getAbbrev() != null ? java.getAbbrev() : simpleName(java.getFullQualifiedClassName());
-			add(context, sink, name, java.getFullQualifiedClassName(), Kind.TYPE, DECLARED_ALIAS);
-		}
+		// Those of the text: the model also has the imports that printing the unit would write (CORE-F-39)
+		new ImportPlace(context.request().text())
+				.importedClasses().forEach((name, qualified) -> add(context, sink, name, qualified, Kind.TYPE, DECLARED_ALIAS));
 		for (TypeDeclaration typedef : unit.getTypeDeclarations()) {
 			add(context, sink, typedef.getAbbrev(),
 					typedef.getReferencedType() != null ? TypeUtils.simpleRepresentation(typedef.getReferencedType()) : null, Kind.TYPE,
@@ -225,13 +223,6 @@ public class TypeContributor implements CompletionContributor {
 			sb.insert(0, owner.getName() + "$");
 		}
 		return containers > 0 || withModel ? sb.toString() : null;
-	}
-
-	private static String simpleName(String qualified) {
-		if (qualified == null) {
-			return null;
-		}
-		return qualified.substring(qualified.lastIndexOf('.') + 1);
 	}
 
 	private static void add(CompletionContext context, CompletionSink sink, String name, String detail, Kind kind, double relevance) {

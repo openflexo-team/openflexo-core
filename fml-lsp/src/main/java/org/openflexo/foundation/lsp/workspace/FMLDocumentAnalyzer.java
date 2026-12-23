@@ -31,7 +31,7 @@ import org.openflexo.pamela.validation.ValidationIssue;
  * <ol>
  * <li>parse the text of the editor buffer;</li>
  * <li>merge the result into the compilation unit of the resource ({@code updateWith}), within a {@link TextUpdate}, then resolve the types
- * and the imports and revalidate the bindings;</li>
+ * and revalidate the bindings;</li>
  * <li>validate the unit.</li>
  * </ol>
  *
@@ -150,7 +150,8 @@ public class FMLDocumentAnalyzer {
 			existing.getTypingSpace().resolveUnresolvedTypes();
 			// The update nullified the resource of the unit (the parsed unit does not know it): set it again
 			existing.setResource(resource);
-			existing.manageImports();
+			// Unlike the integrated editor, no manageImports(): it declares in the model what printing the unit would write, and the server never
+			// prints it (CORE-F-39)
 			existing.revalidateAllBindings();
 		}
 		lastMergedText.put(resource, text);

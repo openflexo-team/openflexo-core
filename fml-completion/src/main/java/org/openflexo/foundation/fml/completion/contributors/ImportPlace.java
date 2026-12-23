@@ -1,6 +1,8 @@
 package org.openflexo.foundation.fml.completion.contributors;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,13 +31,22 @@ final class ImportPlace {
 	/** @return the fully qualified names and the simple (or given) names already imported */
 	Set<String> importedNames() {
 		Set<String> names = new HashSet<>();
+		importedClasses().forEach((name, qualified) -> {
+			names.add(name);
+			names.add(qualified);
+		});
+		return names;
+	}
+
+	/** @return the classes the text imports: their fully qualified name by simple (or given) name, in the order of the text */
+	Map<String, String> importedClasses() {
+		Map<String, String> classes = new LinkedHashMap<>();
 		Matcher matcher = JAVA_IMPORT.matcher(code);
 		while (matcher.find()) {
 			String qualified = matcher.group(1);
-			names.add(qualified);
-			names.add(matcher.group(2) != null ? matcher.group(2) : qualified.substring(qualified.lastIndexOf('.') + 1));
+			classes.put(matcher.group(2) != null ? matcher.group(2) : qualified.substring(qualified.lastIndexOf('.') + 1), qualified);
 		}
-		return names;
+		return classes;
 	}
 
 	/** @return the edit that adds the import of a class */
