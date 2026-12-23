@@ -2417,7 +2417,7 @@ integrated editor.
 
 **Acceptance criteria.** To be written once the approach is chosen with the user.
 
-### CORE-F-42 — A completion engine shared by the FML language server and the integrated FML editor  ·  `IN PROGRESS`
+### CORE-F-42 — A completion engine shared by the FML language server and the integrated FML editor  ·  `DONE`
 
 **GitHub:** [openflexo-team/openflexo-core#175](https://github.com/openflexo-team/openflexo-core/issues/175)
 
@@ -2605,6 +2605,13 @@ be reused by the server.
   model of the whole body); a completion waits behind the loading of the workspace; the documentation of two overlapping answers; the shutdown
   drops the futures of the queued requests (as `query` already did).
 - Not done: the propagation of `$/cancelRequest` to the engine (as for the other requests, `CORE-F-40`).
+
+**Resolution (2026-12-23).** The engine is `fml-completion`; the language server and the integrated editor complete through it, and neither has a
+completion of its own left. Checked on screen by the user, after the automated tests. Accepted as it is: the Java support code that `rstasupport`
+keeps for links, tooltips and parameter assistance, its former completion classes included, is left to `UI-F-5`. Left, each to be opened again if
+wanted: the propagation of `$/cancelRequest` (`CORE-F-40`), enum values (`CORE-F-3`), the types in a cast, the arguments of the technology actions
+beyond their names, the technology adapters other than FML-RT (not tried), a `use` or a model import in a file that never parsed, the concepts of a
+model that is not imported. The parsing time of large units is `CORE-D-113`.
 
 **Related.** `UI-F-5` (completion of the integrated editor; this entry replaces its architecture question); `CORE-F-20` (lambdas) and
 `CORE-F-21` (anonymous element of `where`), which add sites to complete; `CORE-F-35` (the workspace and `FMLDocumentQuery` the server adapter
