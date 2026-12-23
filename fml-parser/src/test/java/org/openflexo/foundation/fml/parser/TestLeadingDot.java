@@ -4,10 +4,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.openflexo.foundation.fml.parser.TestFMLReindent.parse;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.openflexo.foundation.fml.editionaction.FetchRequestCondition;
 import org.openflexo.foundation.fml.DeletionScheme;
 import org.openflexo.foundation.fml.FMLCompilationUnit;
 import org.openflexo.foundation.fml.controlgraph.FMLControlGraph;
@@ -39,5 +41,51 @@ public class TestLeadingDot {
 		System.out.println("LEADING DOT normalized:\n" + normalized);
 		// the text written from the model must parse and keep its meaning
 		assertTrue(parse(normalized).getNormalizedFML().equals(normalized));
+	}
+
+	@Test
+	public void theTextOfAConditionMayBeginWithTheDot() throws Exception {
+		FMLCompilationUnit unit = parse(SOURCE);
+		FetchRequestCondition condition = unit.getFMLModelFactory().newInstance(FetchRequestCondition.class);
+		String read = FMLExpressionParser.parse(".name == \"x\"", condition, unit.getTypingSpace(), unit.getFMLModelFactory()).toString();
+		assertTrue(read, read.equals("selected.name == \"x\""));
+	}
+
+	/** Written back as typed, such a binding would make a unit which does not load any more */
+	@Test(expected = ParseException.class)
+	public void anotherBindingMayNotBeginWithTheDot() throws Exception {
+		FMLCompilationUnit unit = parse(SOURCE);
+		FMLExpressionParser.parse(".name", unit.getVirtualModel(), unit.getTypingSpace(), unit.getFMLModelFactory());
+	}
+
+	@Test
+	public void theDotIsRefusedInTheCriteriaOfAMatch() throws Exception {
+		String match = "match Item from this where (name = name) unmatched: new Item();";
+		parse(SOURCE.replace("List<Item> found", match + "\n\t\tList<Item> found"));
+		assertRefused(match.replace("= name", "= .name"));
+	}
+
+	/** Parsing only: '=' as a comparison fails at run time, with or without the dot (CORE-D-123) */
+	@Test
+	public void theDotIsAlsoAcceptedOnTheLeftOfAnAssignment() throws Exception {
+		String normalized = parse(SOURCE.replace(".name == name", ".name = .name")).getNormalizedFML();
+		assertTrue(normalized, normalized.contains("selected.name = selected.name"));
+	}
+
+	@Test
+	public void theDotIsRefusedOutsideAWhereClause() throws Exception {
+		assertRefused("return (.name) == \"x\";");
+		assertRefused("return this.check(.name);");
+		assertRefused("List<Item> found = select Item from this where (.name == \"x\"); return (.name) == \"x\";");
+	}
+
+	private static void assertRefused(String body) {
+		String source = SOURCE.replace("public void search", "public boolean f(Item selected) {" + body + "}\n\tpublic void search");
+		try {
+			parse(source);
+		} catch (Exception e) {
+			return;
+		}
+		fail("Accepted: " + body);
 	}
 }

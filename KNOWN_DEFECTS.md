@@ -388,6 +388,19 @@ is reported. The rest of `CORE-D-121`. A literal receiver is dropped too (`CORE-
 
 **Workaround.** Put the value in a local variable first.
 
+### CORE-D-123 — `=` used as a comparison in the `where` of a `select` loads and fails at run time  ·  `TODO`
+
+**Symptom.** `select Item from this where (selected.name = name)` is parsed without any message; running it fails with
+`Invalid binding 'selected.name = name' … searched class java.lang.Boolean having class java.lang.String`.
+
+**Verified (2026-12-23, branch 3.0, fml-cli script).** By execution. The leading dot of `CORE-F-21` changes nothing to it.
+Some `.fml` of the repositories are written this way (`FMLParsingExamples/TestSelect.fml`): they are only parsed by the tests.
+
+**Consequence for `CORE-F-17`.** That entry says `=` in a `where` is accepted today and must keep its meaning: at run time it has
+none. It has to be either read as `==` with the deprecation warning, or reported as an error.
+
+**Workaround.** Write `==`.
+
 ## FML compilation unit loading
 
 ### CORE-D-16 — A namespace alias is not resolved in an annotation: `@URI(NS+"…")` silently registers the model under another address  ·  `TODO`
@@ -600,6 +613,16 @@ Fails, bare call:
 Works: the same calls written `this.foo()`; and the bare access to a property (`name` for `this.name`, fixture `NameLookup`).
 
 An earlier version of this entry said that a bare call is resolved in a concept: that was wrong (`ErrorKinds/BareCall` already showed the failure). Not checked: where the resolution of a bare call looks for the behaviour (binding model of a concept versus a model), and the priority between a local variable, a property and a behaviour of the same name.
+
+**Cause (read in the code 2026-12-23, not confirmed by a debugging session).** The FML grammar accepts `foo()`; the call is built without a parent, and nothing gives it a receiver:
+- Connie has no implicit receiver: for a call without parent, `JavaBasedBindingFactory.makeSimpleMethodPathElement` builds a `JavaInstanceMethodPathElement`, whose `resolve()` always fails without a parent ("cannot find parent for ..."). Even resolved, it could not be evaluated: `BindingPath.getBindingValue` starts from a null target, which `SimpleMethodPathElementImpl.supportsNullValues()` refuses;
+- the core does not make up for it: `FMLBindingFactory.makeSimpleMethodPathElement` handles a call without parent only for `super(...)`, and leaves the others to Connie.
+
+**Suggested fix (not tested).** Mostly in `openflexo-core`, since `this` is a notion of FML that Connie does not know: give a call without parent the variable `this` as implicit receiver. To respect:
+- the text is written back as `foo()`, not `this.foo()`;
+- the behaviour is looked up at resolution time, not when the element is built: a comment in `FMLBindingFactory.makeSimpleMethodPathElement` reports that querying the behaviours there breaks 8 inheritance tests.
+
+**Open question.** From a concept, may `foo()` also designate a behaviour of the containing model (as an inner class does in Java), or only one of `this`?
 
 **Workaround.** Write `this.foo()`.
 

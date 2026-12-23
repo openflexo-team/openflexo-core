@@ -3,6 +3,15 @@ package org.openflexo.foundation.fml.parser.lexer;
 import java.io.IOException;
 import java.io.PushbackReader;
 
+import org.openflexo.foundation.fml.parser.node.TKwSelect;
+import org.openflexo.foundation.fml.parser.node.TKwMatch;
+import org.openflexo.foundation.fml.parser.node.TKwBegin;
+import org.openflexo.foundation.fml.parser.node.TRPar;
+import org.openflexo.foundation.fml.parser.node.TKwWhere;
+import org.openflexo.foundation.fml.parser.node.TCaret;
+import org.openflexo.foundation.fml.parser.node.TBar;
+import org.openflexo.foundation.fml.parser.node.TAmp;
+import org.openflexo.foundation.fml.parser.node.TAssign;
 import org.openflexo.foundation.fml.parser.node.TAmpAmp;
 import org.openflexo.foundation.fml.parser.node.TBarBar;
 import org.openflexo.foundation.fml.parser.node.TCandidateDot;
@@ -100,10 +109,24 @@ public class CustomLexer extends Lexer {
 	private EntryPointKind entryPoint;
 	// The last token which is neither a space nor a comment
 	private Token previousToken;
+	// Number of parentheses open in the current 'where' clause
+	private int whereDepth = 0;
+	// Whether the 'where' to come is the one of a 'select' or of a 'begin match'
+	private boolean whereOfConditions = false;
+	private final boolean bindingOfACondition;
 
 	public CustomLexer(PushbackReader in, EntryPointKind ep) {
+		this(in, ep, false);
+	}
+
+	/**
+	 * @param bindingOfACondition
+	 *            true when the {@link EntryPointKind#Binding} read is the condition of a {@code where} clause: a leading dot is then accepted
+	 */
+	public CustomLexer(PushbackReader in, EntryPointKind ep, boolean bindingOfACondition) {
 		super(in);
 		this.entryPoint = ep;
+		this.bindingOfACondition = bindingOfACondition;
 	}
 
 	@Override
@@ -118,25 +141,55 @@ public class CustomLexer extends Lexer {
 				|| returned instanceof TEndOfLineComment) {
 			return returned;
 		}
-		if (returned instanceof TDot && (entryPoint == EntryPointKind.CompilationUnit || entryPoint == EntryPointKind.Binding)
-				&& precedesAnExpression(previousToken)) {
+		if (returned instanceof TDot && beginsAnExpression()) {
 			returned = new TCandidateDot(returned.getText(), returned.getLine(), returned.getPos());
 		}
+		followWhereClauses(returned);
 		previousToken = returned;
 		// System.out.println("Return token " + returned + " of " + returned.getClass() + " state=" + getStateAsString(state));
 		return returned;
 	}
 
 	/**
-	 * Return true when an expression, and not the rest of one, follows the given token: a dot found there is not a member access. The list is
-	 * closed on purpose: after any token which is not in it, the dot stays what it was
+	 * Return true when the dot just read begins an expression, and is therefore not a member access: it then designates the candidate of a
+	 * {@code where} clause (CORE-F-21). This is only so inside the {@code where} clause of a {@code select} or of a {@code begin match} of a
+	 * compilation unit, or in the text of a condition read alone: elsewhere it could not be read back. The list of tokens is closed on
+	 * purpose: after any other one, the dot stays what it was
 	 */
+	private boolean beginsAnExpression() {
+		if (entryPoint == EntryPointKind.Binding) {
+			// Nothing precedes: the text of the binding begins with the dot
+			return bindingOfACondition && (previousToken == null || precedesAnExpression(previousToken));
+		}
+		return entryPoint == EntryPointKind.CompilationUnit && whereDepth > 0 && precedesAnExpression(previousToken);
+	}
+
 	private static boolean precedesAnExpression(Token token) {
-		return token instanceof TLPar || token instanceof TComma || token instanceof TAmpAmp || token instanceof TBarBar
+		return token instanceof TLPar || token instanceof TComma || token instanceof TAssign || token instanceof TAmpAmp
+				|| token instanceof TBarBar || token instanceof TAmp || token instanceof TBar || token instanceof TCaret
 				|| token instanceof TEmark || token instanceof TEq || token instanceof TNeq || token instanceof TLt || token instanceof TGt
 				|| token instanceof TLteq || token instanceof TGteq || token instanceof TPlus || token instanceof TMinus
 				|| token instanceof TStar || token instanceof TSlash || token instanceof TPercent || token instanceof TQmark
 				|| token instanceof TColon;
+	}
+
+	/** Count the parentheses opened since the one of the current {@code where} clause, 0 outside such a clause */
+	private void followWhereClauses(Token token) {
+		// The 'where' of a 'match' states 'property = value' criteria, not conditions on a candidate
+		if (token instanceof TKwSelect) {
+			whereOfConditions = true;
+		}
+		else if (token instanceof TKwMatch) {
+			whereOfConditions = previousToken instanceof TKwBegin;
+		}
+		if (token instanceof TLPar) {
+			if (whereDepth > 0 || (previousToken instanceof TKwWhere && whereOfConditions)) {
+				whereDepth++;
+			}
+		}
+		else if (token instanceof TRPar && whereDepth > 0) {
+			whereDepth--;
+		}
 	}
 
 	private String getStateAsString(State state) {

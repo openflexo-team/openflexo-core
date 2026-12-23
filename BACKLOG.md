@@ -368,13 +368,12 @@ Verified on the current `3.0` branch: `selected` is a binding variable created b
   (`selected instanceof Association`).
 - What the author wrote is kept. Text that Openflexo writes itself uses the short form.
 
-**Prototype (2026-12-23, not delivered).** `candidate_dot`, a token that `CustomLexer` makes of a dot following `(`, `,`, `&&`,
-`==`...: no grammar conflict, and the text written is kept. To solve before delivery:
-- a text beginning with the dot (`.name == "x"`) cannot be read alone, while a binding is reparsed from its own text;
-- `.name = x` is refused (not a left-hand side, and `=` is not in the list);
-- the dot is accepted outside a `where`, where it takes any variable named `selected`;
+**Prototype (2026-12-23).** `candidate_dot`, a token that `CustomLexer` makes of a dot which begins an expression: no grammar
+conflict, and the text written is kept. It is accepted inside the `where` of a `select` or `begin match` and in the text of a condition
+read alone, not elsewhere. A cast of the candidate is written `(T)(.name)`: `(T) .name` is the member `name` of `T`. Left to do:
 - error messages name the internal token; scripts do not accept the form; keywords after the dot are refused;
-- text written from the model still says `selected.name`.
+- text written from the model still says `selected.name`;
+- `match` does not use it yet, completion, specification.
 
 **Open questions** (those not settled by the decisions above).
 - Syntax of the anonymous reference: a leading dot (`where (.name == "x")`), a bare property name (`where (name == "x")`, resolved on the candidate type), or another form. How is a leading dot disambiguated in the grammar, and how does a bare name interact with variables of the enclosing behaviour that have the same name?

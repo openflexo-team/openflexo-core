@@ -38,6 +38,7 @@
 
 package org.openflexo.foundation.fml.parser;
 
+import org.openflexo.foundation.fml.rt.editionaction.MatchCondition;
 import org.openflexo.p2pp.RawSource;
 import org.openflexo.connie.DataBindingPrettyPrintDelegate;
 import java.util.function.Consumer;
@@ -54,6 +55,7 @@ import org.openflexo.connie.expr.Expression;
 import org.openflexo.foundation.fml.AbstractFMLTypingSpace;
 import org.openflexo.foundation.fml.FMLBindingFactory;
 import org.openflexo.foundation.fml.FMLModelFactory;
+import org.openflexo.foundation.fml.editionaction.FetchRequestCondition;
 import org.openflexo.foundation.fml.parser.lexer.CustomLexer;
 import org.openflexo.foundation.fml.parser.lexer.CustomLexer.EntryPointKind;
 import org.openflexo.foundation.fml.parser.lexer.LexerException;
@@ -108,7 +110,9 @@ public class FMLExpressionParser {
 			FMLModelFactory modelFactory, Consumer<DataBindingPrettyPrintDelegate> delegateReceiver) throws ParseException {
 		try {
 			// Create a Parser instance.
-			Parser p = new Parser(new CustomLexer(new PushbackReader(reader, CustomLexer.pushbackBufferSize(length)), EntryPointKind.Binding));
+			boolean condition = bindable instanceof FetchRequestCondition || bindable instanceof MatchCondition;
+			Parser p = new Parser(
+					new CustomLexer(new PushbackReader(reader, CustomLexer.pushbackBufferSize(length)), EntryPointKind.Binding, condition));
 			// Parser p = new Parser(new CustomLexer(new PushbackReader(reader), entryPointKind));
 
 			// Parse the input.

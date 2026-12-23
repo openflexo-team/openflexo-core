@@ -878,6 +878,7 @@ Productions
    left_hand_side =
        {identifier} composite_ident
      | {field}      field_access
+     | {candidate}  candidate_dot ident
      ;
 
    // Operators priority 15

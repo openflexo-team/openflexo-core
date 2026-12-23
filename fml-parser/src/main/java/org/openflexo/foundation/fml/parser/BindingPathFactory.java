@@ -70,6 +70,7 @@ import org.openflexo.foundation.fml.parser.fmlnodes.expr.MethodCallBindingPathEl
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.SimplePathElementNode;
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.StaticMethodCallBindingPathElementNode;
 import org.openflexo.foundation.fml.parser.fmlnodes.expr.SuperMethodCallBindingPathElementNode;
+import org.openflexo.foundation.fml.parser.node.ACandidateLeftHandSide;
 import org.openflexo.foundation.fml.parser.node.AExpressionPrimaryNoId;
 import org.openflexo.foundation.fml.parser.node.APrimaryPostfixExp;
 import org.openflexo.foundation.fml.parser.node.APostfixUnaryExpNotPlusMinus;
@@ -383,6 +384,9 @@ public class BindingPathFactory {
 		}
 		else if (node instanceof AIdentifierLeftHandSide) {
 			appendBindingPath(((AIdentifierLeftHandSide) node).getCompositeIdent());
+		}
+		else if (node instanceof ACandidateLeftHandSide) {
+			appendCandidateBindingPath(((ACandidateLeftHandSide) node).getCandidateDot(), ((ACandidateLeftHandSide) node).getIdent());
 		}
 	}
 
