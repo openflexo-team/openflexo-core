@@ -2591,10 +2591,9 @@ be reused by the server.
   marks; the `use` alias of FML-RT was `FML@RT`, which does not parse; a `;` (or `as X`) already written was doubled; a list of Java classes cut at 30
   did not say it was incomplete and could lose `Set`; a model imported through a namespace was imported again; `get`/`set` took the first word of the
   type (`List`, `java`); no type after `match`, `end match` or in `<…>`; header declarations proposed below the annotations or above a `namespace`.
-  An added `import` goes above the documentation comment of the
-  first declaration (decided with the user). To decide: only eight documentation tags
-  (no `@version`, `@todo`, `{@link}`); in the editor a template hides the keyword of the same name; the `*_template.description`, `todo_…` and
-  `fixme_…` keys of the dictionaries have no reader left. Not fixed: no type in a cast `(It|`.
+  Decided with the user: an added `import` goes above the documentation comment of the first declaration; the documentation tags include `@version`,
+  `@todo` and, in braces, `{@link}` and `{@code}`; the integrated editor shows the keyword and the templates of the same name, as the language server;
+  the unused `*_template.description`, `todo_template` and `fixme_template` keys are removed. Not fixed: no type in a cast `(It|`.
 - Observed, to decide: a binding is parsed through the resource of its unit, so the unit of a request must be attached to its resource (always
   the case in the editor and in the server; a test must call `setResource`). Connie shows a getter-like Java method without argument as a property
   (`s.length`), and the parameters of a Java method are `arg0`, `arg1`. The binding factory also lists the non-public members of a Java class

@@ -1,5 +1,6 @@
 package org.openflexo.foundation.fml.completion.contributors;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -9,6 +10,7 @@ import org.openflexo.foundation.fml.completion.CompletionSink;
 import org.openflexo.foundation.fml.completion.FMLCompletion;
 import org.openflexo.foundation.fml.completion.Insertion;
 import org.openflexo.foundation.fml.completion.Kind;
+import org.openflexo.foundation.fml.completion.Segment;
 import org.openflexo.foundation.fml.completion.Site;
 
 /**
@@ -17,7 +19,10 @@ import org.openflexo.foundation.fml.completion.Site;
  */
 public class CommentContributor implements CompletionContributor {
 
-	private static final List<String> TAGS = List.of("author", "deprecated", "exception", "param", "return", "see", "since", "throws");
+	private static final List<String> TAGS = List.of("author", "deprecated", "exception", "param", "return", "see", "since", "throws",
+			"todo", "version");
+	/** Written in braces, inside a sentence: {@code {@link Item}} */
+	private static final List<String> INLINE_TAGS = List.of("code", "link");
 
 	@Override
 	public Set<Site> sites() {
@@ -29,8 +34,19 @@ public class CommentContributor implements CompletionContributor {
 		int start = context.replaceRange().start();
 		String text = context.request().text();
 		char before = start > 0 ? text.charAt(start - 1) : ' ';
-		boolean inTag = context.site() == Site.DOCUMENTATION_COMMENT && before == '@' && (start < 2 || isSeparator(text.charAt(start - 2)));
-		if (inTag) {
+		boolean inComment = context.site() == Site.DOCUMENTATION_COMMENT && before == '@';
+		if (inComment && start >= 2 && text.charAt(start - 2) == '{') {
+			boolean closed = context.isFollowedBy("}");
+			for (String tag : INLINE_TAGS) {
+				List<Segment> template = new ArrayList<>(List.of(new Segment.Text(tag + " "), Segment.CURSOR));
+				if (!closed) {
+					template.add(new Segment.Text("}"));
+				}
+				sink.add(FMLCompletion.of("@" + tag, Kind.KEYWORD, new Insertion(context.replaceRange(), template)).withFilterText(tag));
+			}
+			return;
+		}
+		if (inComment && (start < 2 || isSeparator(text.charAt(start - 2)))) {
 			for (String tag : TAGS) {
 				sink.add(FMLCompletion.of("@" + tag, Kind.KEYWORD, Insertion.text(context.replaceRange(), tag + " ")).withFilterText(tag));
 			}

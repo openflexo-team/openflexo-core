@@ -43,6 +43,13 @@ public class TestJavaAndComments {
 	public void theTagsOfADocumentationComment() {
 		assertTrue(labels("/** @| */ model A { }").containsAll(List.of("@author", "@param", "@return")));
 		assertEquals(List.of("@return"), labels("/** @ret| */ model A { }"));
+		assertTrue(labels("/** @| */ model A { }").containsAll(List.of("@version", "@todo")));
+		// In braces, inside a sentence: the inline tags only, closed
+		assertEquals(List.of("@code", "@link"), labels("/** See {@| */ model A { }"));
+		assertEquals("link }", CompletionTestSupport.ENGINE.complete(CompletionTestSupport.request("/** {@lin| */ model A { }")).items().get(0)
+				.insertion().plainText());
+		assertEquals("link ", CompletionTestSupport.ENGINE.complete(CompletionTestSupport.request("/** {@lin|} */ model A { }")).items().get(0)
+				.insertion().plainText());
 		assertEquals(List.of("TODO:"), labels("/** TO| */ model A { }"));
 		assertTrue(labels("/* @| */ model A { }").stream().noneMatch(l -> l.startsWith("@")));
 	}
