@@ -50,7 +50,9 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.openflexo.connie.type.CustomType;
@@ -154,7 +156,7 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 
 		// Load all other technology adapters found in the classpath (using java ServiceLoader)
 		// (Those TA are found using META-INF informations collected in classpath)
-		ServiceLoader<TechnologyAdapter> loader = ServiceLoader.load(TechnologyAdapter.class);
+		List<TechnologyAdapter<?>> availableAdapters = instantiateAvailableTechnologyAdapters();
 
 		if (loadedAdapters == null) {
 
@@ -171,12 +173,12 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 			registerTechnologyAdapter(fmlRTTechnologyAdapter);
 
 			// Then the other TA
-			for (TechnologyAdapter<?> technologyAdapter : loader)
+			for (TechnologyAdapter<?> technologyAdapter : availableAdapters)
 				registerTechnologyAdapter(technologyAdapter);
 			logger.info("Loading available technology adapters. Done.");
 		}
 		else {
-			for (TechnologyAdapter<?> technologyAdapter : loader) {
+			for (TechnologyAdapter<?> technologyAdapter : availableAdapters) {
 				if (!loadedAdapters.containsKey(technologyAdapter.getClass())) {
 					registerTechnologyAdapter(technologyAdapter);
 				}
@@ -184,6 +186,32 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 			}
 		}
 
+	}
+
+	private static final int MAX_ADAPTER_FAILURES = 1000;
+
+	/**
+	 * Instantiates the technology adapters found in the classpath. One that cannot be (its class or a library it needs is missing, its
+	 * constructor fails) is left out with an error in the log: the application starts with the others.
+	 */
+	private static List<TechnologyAdapter<?>> instantiateAvailableTechnologyAdapters() {
+		List<TechnologyAdapter<?>> returned = new ArrayList<>();
+		Iterator<TechnologyAdapter> adapters = ServiceLoader.load(TechnologyAdapter.class).iterator();
+		// Bounded: were the classpath itself unreadable, the iterator would fail forever without going on
+		for (int failures = 0; failures < MAX_ADAPTER_FAILURES; failures++) {
+			// Both calls may fail for one adapter; the iterator then goes on with the next one
+			try {
+				while (adapters.hasNext()) {
+					returned.add(adapters.next());
+				}
+				return returned;
+			} catch (ServiceConfigurationError | LinkageError e) {
+				// LinkageError: thrown as it is when the superclass or an interface of the adapter is missing
+				logger.log(Level.SEVERE, "A technology adapter cannot be loaded, it will not be available: " + e.getMessage(), e);
+			}
+		}
+		logger.severe("Too many technology adapters cannot be loaded, the next ones are ignored");
+		return returned;
 	}
 
 	private void registerTechnologyAdapter(TechnologyAdapter<?> technologyAdapter) {
@@ -761,6 +789,10 @@ public abstract class DefaultTechnologyAdapterService extends FlexoServiceImpl i
 	public <MS extends ModelSlot<?, ?>> Class<? extends TechnologySpecificType<?>> getTechnologySpecificType(Class<MS> modelSlotClass,
 			String identifier) {
 		TechnologyAdapter<?> ta = getTechnologyAdapterForModelSlot(modelSlotClass);
+		if (ta == null) {
+			// Declared by no technology adapter (CORE-D-125)
+			return null;
+		}
 		getAvailableTechnologySpecificTypes(ta.getClass());
 		return (Class) find(availableTechnologySpecificTypesByFMLKeyword, ta.getClass(), identifier);
 	}

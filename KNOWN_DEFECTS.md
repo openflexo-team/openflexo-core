@@ -480,6 +480,8 @@ loaded compilation unit, and time the call for `n` = 25, 50, 100, 200.
 
 ### CORE-D-124 — Merging the text of a unit that casts to a technology type fails with an internal error  ·  `TODO`
 
+**GitHub:** [openflexo-team/openflexo-core#191](https://github.com/openflexo-team/openflexo-core/issues/191)
+
 **Symptom (found 2026-12-23, FML language server).** Opening `BPMNModel.fml` or `ProcessDiagram.fml` (bpmn-modeler) gives "Internal error of the
 FML language server": a `NullPointerException` in `TypeFactory.retrieveTechnologySpecificType`, `getServiceManager()` of the typing space being
 null. It was hidden by PAMELA-D-15.

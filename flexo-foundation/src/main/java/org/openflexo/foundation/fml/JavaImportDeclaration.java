@@ -113,7 +113,7 @@ public interface JavaImportDeclaration extends FMLPrettyPrintable {
 			if (!lookupPerformed) {
 				try {
 					javaClass = Class.forName(getFullQualifiedClassName());
-				} catch (ClassNotFoundException e) {
+				} catch (ClassNotFoundException | LinkageError e) {
 					logger.warning("Cannot find " + getFullQualifiedClassName());
 				}
 				lookupPerformed = true;

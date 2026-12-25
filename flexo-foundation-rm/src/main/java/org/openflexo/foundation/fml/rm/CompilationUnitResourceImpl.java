@@ -268,7 +268,10 @@ public abstract class CompilationUnitResourceImpl
 		requiredTAList.add(taService.getTechnologyAdapter(FMLRTTechnologyAdapter.class));
 		for (Class<? extends ModelSlot<?, ?>> msClass : getUsedModelSlots()) {
 			TechnologyAdapter<?> requiredTA = taService.getTechnologyAdapterForModelSlot(msClass);
-			if (!requiredTAList.contains(requiredTA)) {
+			if (requiredTA == null) {
+				logger.warning(this + " uses " + msClass.getName() + ", which no technology adapter declares");
+			}
+			else if (!requiredTAList.contains(requiredTA)) {
 				requiredTAList.add(requiredTA);
 			}
 		}

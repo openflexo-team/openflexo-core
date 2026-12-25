@@ -74,7 +74,7 @@ public class UseDeclarationsExplorer extends DepthFirstAdapter {
 		try {
 			modelSlotClass = (Class<? extends ModelSlot<?,?>>) Class.forName(analyzer.makeFullQualifiedIdentifier(node.getIdentifier()));
 			modelSlotClasses.add(modelSlotClass);
-		} catch (ClassNotFoundException e) {
+		} catch (ClassNotFoundException | LinkageError e) {
 			e.printStackTrace();
 		}
 	}

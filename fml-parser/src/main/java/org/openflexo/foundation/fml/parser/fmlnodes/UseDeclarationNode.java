@@ -62,18 +62,22 @@ public class UseDeclarationNode extends FMLObjectNode<AUseDecl, UseModelSlotDecl
 	@Override
 	public UseModelSlotDeclaration buildModelObjectFromAST(AUseDecl astNode) {
 		Class<? extends ModelSlot<?, ?>> modelSlotClass = null;
+		String cause = "";
 		String className = makeFullQualifiedIdentifier(astNode.getIdentifier());
 		try {
 			modelSlotClass = (Class<? extends ModelSlot<?, ?>>) Class.forName(className);
-		} catch (ClassNotFoundException e) {
-			// Reported below; the name written is kept
+		} catch (ClassNotFoundException | LinkageError e) {
+			// Absent, or a library it needs is (CORE-D-126). Reported below; the name written is kept
+			if (e instanceof LinkageError) {
+				cause = ", which cannot be loaded: " + e;
+			}
 		}
 		UseModelSlotDeclaration returned = getFactory().newUseModelSlotDeclaration(modelSlotClass);
 		returned.setAbbrev(getText(astNode.getTaId()));
 		if (modelSlotClass == null) {
 			// The declaration keeps the class written, and is written back so (CORE-D-63)
 			returned.setUnresolvedModelSlotClassName(className);
-			throwWarning(returned, "Cannot find model slot class " + className, getFragment(astNode.getIdentifier()));
+			throwWarning(returned, "Cannot find model slot class " + className + cause, getFragment(astNode.getIdentifier()));
 		}
 		return returned;
 	}

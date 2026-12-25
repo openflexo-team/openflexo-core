@@ -145,10 +145,14 @@ public class VirtualModelInfoExplorer extends DepthFirstAdapter /*implements Bin
 			try {
 				msClass = (Class<? extends ModelSlot<?, ?>>) Class.forName(msClassName);
 				TechnologyAdapter<?> requiredTA = taService.getTechnologyAdapterForModelSlot(msClass);
-				if (!requiredTAList.contains(requiredTA)) {
+				if (requiredTA == null) {
+					// Reported where the unit is parsed: here, the unit must only be found
+					logger.warning("Model slot " + msClassName + " is declared by no technology adapter");
+				}
+				else if (!requiredTAList.contains(requiredTA)) {
 					requiredTAList.add(requiredTA);
 				}
-			} catch (ClassNotFoundException e) {
+			} catch (ClassNotFoundException | LinkageError e) {
 				e.printStackTrace();
 			}
 		}
@@ -275,7 +279,7 @@ public class VirtualModelInfoExplorer extends DepthFirstAdapter /*implements Bin
 		try {
 			Class<? extends ModelSlot<?, ?>> modelSlotClass = (Class<? extends ModelSlot<?, ?>>) Class.forName(modelSlotClassName);
 			info.addToRequiredModelSlot(modelSlotClass.getName());
-		} catch (ClassNotFoundException e) {
+		} catch (ClassNotFoundException | LinkageError e) {
 			// The model slot (hence its technology adapter) is not there: kept in the required ones, so that the resource layer reports it
 			info.addToRequiredModelSlot(modelSlotClassName);
 		}

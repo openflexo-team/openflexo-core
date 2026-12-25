@@ -339,7 +339,7 @@ public class CompilationUnitResourceFactory
 			try {
 				Class.forName(className);
 				sb.append(sb.length() > 0 ? "," : "").append(className);
-			} catch (ClassNotFoundException e) {
+			} catch (ClassNotFoundException | LinkageError e) {
 				// Not loadable: reported by checkRequiredTechnologies
 			}
 		}
@@ -368,7 +368,7 @@ public class CompilationUnitResourceFactory
 					resource.addIssue(new ResourceIssue(ResourceIssue.Severity.ERROR, ResourceIssue.Kind.MISSING_TECHNOLOGY_ADAPTER,
 							className));
 				}
-			} catch (ClassNotFoundException e) {
+			} catch (ClassNotFoundException | LinkageError e) {
 				resource.addIssue(
 						new ResourceIssue(ResourceIssue.Severity.ERROR, ResourceIssue.Kind.MISSING_TECHNOLOGY_ADAPTER, className));
 			}

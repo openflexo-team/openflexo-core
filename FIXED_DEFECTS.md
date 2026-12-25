@@ -618,6 +618,48 @@ Left: an unresolved model slot is a role, not a model slot; writing a value into
 `UnsupportedOperationException` (an internal error) rather than an FML error naming the missing technology; an existing instance saved
 while the adapter was present was not tried.
 
+### CORE-D-125 — A unit that uses a model slot its adapter does not declare prevents its whole folder from loading  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#192](https://github.com/openflexo-team/openflexo-core/issues/192)
+
+**Symptom (found 2026-12-24, FML language server).** One unit says `use org.openflexo.ta.capella.CapellaModelSlot`, a class that is on the classpath
+but that its adapter does not declare (`CAPELLA-D-2`). The server logs "cannot open the folder", and units of that folder that have nothing to do
+with it get no diagnostic.
+
+**Cause.** In `VirtualModelInfoExplorer.activateRequiredTechnologies` (fml-parser), `getTechnologyAdapterForModelSlot` returns null, which is
+given to `activateTechnologyAdapter`: a `NullPointerException` in `FlexoServiceManager`, which stops the exploration of the resource center.
+
+**How to reproduce.** In openflexo-vscode, move Capella from `excluded` to the adapters of `adapters.json`, prepare its bundle, then
+`npm run test:adapters json csv capella`.
+
+**Fix (2026-12-24).** `VirtualModelInfoExplorer` and `CompilationUnitResourceImpl`, where the same `NullPointerException` came next when the unit was
+loaded, leave out a model slot that no adapter declares, with a warning. The unit loads with that model slot, and the missing adapter is an issue of
+its resource. The search of a type specific to a technology (`getTechnologySpecificType`) also leaves it out. Test: `TestFMLUndeclaredModelSlot` (fml-lsp).
+
+**Not covered.** `CapellaModelSlot` is not a PAMELA entity either (`CAPELLA-D-2`): a unit that uses it is still left out, alone, without a diagnostic.
+
+### CORE-D-126 — A technology adapter that cannot be instantiated stops the FML language server  ·  `DONE`
+
+**GitHub:** [openflexo-team/openflexo-core#193](https://github.com/openflexo-team/openflexo-core/issues/193)
+
+**Symptom (found 2026-12-24).** When a library of one adapter is missing from the classpath, the server stops at startup (exit code 1):
+`ServiceConfigurationError … EMFTechnologyAdapter Unable to get public no-arg constructor`, caused by a `NoClassDefFoundError`
+(`FlexoOntologyTechnologyContextManager`, of `flexo-ontology`). No adapter works any more, while only some are incomplete.
+
+**Cause.** `DefaultTechnologyAdapterService.loadAvailableTechnologyAdapters` iterates over the `ServiceLoader` without catching the error of one
+provider. Any application that loads its adapters from the classpath is concerned (not checked elsewhere than in the server).
+
+**How to reproduce.** Start the server with the jars of the bundle of `emf-ta` except `flexo-ontology`. Seen with local bundles of 2026-12-17,
+whose `bundle.json` gave the jars without their folder `lib/`; the published bundles are right.
+
+**Fix (2026-12-24).** The service logs the adapter that fails, with its cause, and loads the others. A model slot or an imported class that is there but
+cannot be loaded (`LinkageError`) is treated as an absent one: the unit gets the usual diagnostics of a missing technology, with the cause, where
+it used to prevent its whole folder from loading. In openflexo-ui, the controller of an adapter left out is ignored when a module is loaded (compiled, not
+tried in the application). Tests: `TestBrokenTechnologyAdapter` (flexo-foundation-test), `TestFMLUndeclaredModelSlot` (fml-lsp).
+
+**Not covered.** A class that cannot be loaded, written in a unit with its qualified name (`probe.Lib data;`) and not imported, still prevents that
+unit alone from loading: `JavaTypingSpace.resolveType` (connie) only expects an absent class.
+
 ## Instantiation
 
 ### CORE-D-15 — `new Child()` creates an instance of the parent when the child virtual model only inherits its creation scheme  ·  `DONE`

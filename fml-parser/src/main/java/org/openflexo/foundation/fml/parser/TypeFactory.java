@@ -393,7 +393,7 @@ public class TypeFactory extends DepthFirstAdapter {
 		else {
 			try {
 				return Class.forName(typeName);
-			} catch (ClassNotFoundException e1) {
+			} catch (ClassNotFoundException | LinkageError e1) {
 				return new UnresolvedType(typeName);
 			}
 		}
