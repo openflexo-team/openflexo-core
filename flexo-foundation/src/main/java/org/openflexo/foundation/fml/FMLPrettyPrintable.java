@@ -59,7 +59,7 @@ public interface FMLPrettyPrintable extends FMLObject {
 
 	// Not transient: updateWith() carries the delegate (and the text positions it holds) from a re-parsed text to the edited object.
 	// It also takes part in equality: each parse builds its own delegate, so updateWith() never takes a re-parsed object for the old one
-	@Getter(value = PRETTY_PRINT_DELEGATE_KEY, ignoreType = true)
+	@Getter(value = PRETTY_PRINT_DELEGATE_KEY, ignoreType = true, distanceWeight = 0)
 	public FMLPrettyPrintDelegate<?> getPrettyPrintDelegate();
 
 	@Setter(PRETTY_PRINT_DELEGATE_KEY)

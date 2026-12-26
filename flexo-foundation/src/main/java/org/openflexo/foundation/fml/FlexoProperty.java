@@ -141,7 +141,7 @@ public abstract interface FlexoProperty<T> extends FlexoConceptObject, FMLPretty
 	/**
 	 * Same as {@link #getName()}
 	 */
-	@Getter(value = PROPERTY_NAME_KEY)
+	@Getter(value = PROPERTY_NAME_KEY, distanceWeight = 0)
 	public String getPropertyName();
 
 	@Setter(PROPERTY_NAME_KEY)

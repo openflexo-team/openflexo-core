@@ -138,7 +138,7 @@ public interface FlexoRole<T> extends FlexoProperty<T>, FMLControlGraphOwner {
 	/**
 	 * Same as {@link #getName()}
 	 */
-	@Getter(value = ROLE_NAME_KEY)
+	@Getter(value = ROLE_NAME_KEY, distanceWeight = 0)
 	String getRoleName();
 
 	@Setter(ROLE_NAME_KEY)

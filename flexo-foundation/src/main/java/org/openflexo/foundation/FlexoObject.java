@@ -94,14 +94,14 @@ public interface FlexoObject extends AccessibleProxyObject, DeletableProxyObject
 	@PropertyIdentifier(type = long.class)
 	String FLEXO_ID_KEY = "flexoID";
 
-	@Getter(value = USER_IDENTIFIER_KEY)
+	@Getter(value = USER_IDENTIFIER_KEY, distanceWeight = 0)
 	@XMLAttribute(xmlTag = "userID")
 	public String getUserIdentifier();
 
 	@Setter(USER_IDENTIFIER_KEY)
 	public void setUserIdentifier(String userIdentifier);
 
-	@Getter(value = FLEXO_ID_KEY, defaultValue = "0")
+	@Getter(value = FLEXO_ID_KEY, defaultValue = "0", distanceWeight = 0)
 	@XMLAttribute
 	// Here, we dont want to have the FlexoID duplicated (never a good idea for
 	// an ID !!!)
